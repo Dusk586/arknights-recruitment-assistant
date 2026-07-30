@@ -7,6 +7,11 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Interop;
+using RecruitmentAssistant.Capture;
+using Forms = System.Windows.Forms;
+using Application = System.Windows.Application;
+using Brush = System.Windows.Media.Brush;
+using Color = System.Windows.Media.Color;
 
 namespace RecruitmentAssistant.App;
 
@@ -17,17 +22,21 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private readonly CancellationTokenSource _lifetimeCancellation = new();
     private AppSettings _settings;
     private GlobalHotkeyService? _hotkeyService;
-    private readonly OverlayWindow _overlayWindow;
-    private string _statusText = "LDPlayerの公開求人画面を待っています";
+    private readonly Forms.NotifyIcon _trayIcon;
+    private string _statusText = "";
     private Brush _statusBrush = new SolidColorBrush(Color.FromRgb(229, 169, 59));
     private bool _isAnalyzing;
     private bool _hasAnalyzed;
+    private bool _allowApplicationExit;
+    private bool _hasShownBackgroundNotice;
+    private int? _monitoredProcessId;
 
     public MainWindow()
     {
         _settings = _settingsService.Load();
+        _statusText = GetWaitingStatusText();
         InitializeComponent();
-        _overlayWindow = new OverlayWindow(this, _settings);
+        _trayIcon = CreateTrayIcon();
         DataContext = this;
         ApplyFontSize();
         Loaded += MainWindow_Loaded;
@@ -55,27 +64,108 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     public string AnalyzeButtonText => _isAnalyzing ? "解析中…" : _hasAnalyzed ? "もう一度解析" : "画面を解析";
     public bool HasRecognizedTags => RecognizedTags.Count > 0;
     public bool ShowInitialMessage => !_hasAnalyzed && !_isAnalyzing;
+    public string InitialInstruction =>
+        string.IsNullOrWhiteSpace(_settings.TargetDisplayName)
+            ? "設定から解析する対象アプリを選択してください。"
+            : $"{_settings.TargetDisplayName}で公開求人画面を開き、下のボタンを押してください。別のウィンドウが前面でも解析できます。";
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        SaveWindowPlacement();
+        if (!_allowApplicationExit)
+        {
+            e.Cancel = true;
+            Hide();
+            ShowBackgroundNotice();
+            return;
+        }
+
+        base.OnClosing(e);
+    }
 
     protected override void OnClosed(EventArgs e)
     {
-        _settings = _settings with
-        {
-            LastLeft = Left,
-            LastTop = Top
-        };
+        SaveWindowPlacement();
         _settingsService.Save(_settings);
         _hotkeyService?.Dispose();
-        _overlayWindow.Close();
+        _trayIcon.Visible = false;
+        _trayIcon.Dispose();
         _lifetimeCancellation.Cancel();
         _lifetimeCancellation.Dispose();
         base.OnClosed(e);
+    }
+
+    private Forms.NotifyIcon CreateTrayIcon()
+    {
+        var resource = Application.GetResourceStream(
+            new Uri("pack://application:,,,/Assets/app-icon.ico"))
+            ?? throw new InvalidOperationException(
+                "通知領域用のアイコンを読み込めませんでした。");
+        using var stream = resource.Stream;
+        using var sourceIcon = new System.Drawing.Icon(stream);
+
+        var contextMenu = new Forms.ContextMenuStrip();
+        contextMenu.Items.Add(
+            "ウィンドウを表示",
+            null,
+            (_, _) => Dispatcher.Invoke(BringMainWindowToFront));
+        contextMenu.Items.Add(
+            "再解析",
+            null,
+            (_, _) => Dispatcher.Invoke(HandleHotkey));
+        contextMenu.Items.Add(new Forms.ToolStripSeparator());
+        contextMenu.Items.Add(
+            "アプリを終了",
+            null,
+            (_, _) => Dispatcher.Invoke(ExitApplication));
+
+        var trayIcon = new Forms.NotifyIcon
+        {
+            Icon = (System.Drawing.Icon)sourceIcon.Clone(),
+            Text = "公開求人アシスタント",
+            ContextMenuStrip = contextMenu,
+            Visible = true
+        };
+        trayIcon.DoubleClick += (_, _) =>
+            Dispatcher.Invoke(BringMainWindowToFront);
+        return trayIcon;
+    }
+
+    private void ShowBackgroundNotice()
+    {
+        if (_hasShownBackgroundNotice)
+        {
+            return;
+        }
+
+        _hasShownBackgroundNotice = true;
+        _trayIcon.ShowBalloonTip(
+            2500,
+            "公開求人アシスタント",
+            "バックグラウンドで動作しています。通知領域のアイコンまたはホットキーから再表示できます。",
+            Forms.ToolTipIcon.Info);
+    }
+
+    private void SaveWindowPlacement()
+    {
+        var bounds = WindowState == WindowState.Normal
+            ? new Rect(Left, Top, ActualWidth, ActualHeight)
+            : RestoreBounds;
+        _settings = _settings with
+        {
+            LastLeft = bounds.Left,
+            LastTop = bounds.Top,
+            LastWidth = bounds.Width,
+            LastHeight = bounds.Height
+        };
+        _settingsService.Save(_settings);
     }
 
     private void MainWindow_SourceInitialized(object? sender, EventArgs e)
     {
         _hotkeyService = new GlobalHotkeyService(
             new WindowInteropHelper(this).Handle,
-            () => _ = AnalyzeAsync());
+            HandleHotkey);
         RegisterHotkey();
     }
 
@@ -101,7 +191,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _settingsService.Save(_settings);
         ApplyFontSize();
         RegisterHotkey();
-        _overlayWindow.UpdateSettings(_settings);
+        OnPropertyChanged(nameof(InitialInstruction));
+        if (!_hasAnalyzed)
+        {
+            StatusText = GetWaitingStatusText();
+        }
     }
 
     private void RegisterHotkey()
@@ -117,47 +211,47 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void ApplyFontSize()
     {
-        var scale = _settings.FontSize switch
-        {
-            AppFontSize.Small => 0.88,
-            AppFontSize.MediumSmall => 0.94,
-            AppFontSize.Large => 1.18,
-            AppFontSize.ExtraLarge => 1.35,
-            _ => 1.0
-        };
-
-        Resources["TitleFontSize"] = 25d * scale;
-        Resources["SectionFontSize"] = 16d * scale;
-        Resources["BodyFontSize"] = 13d * scale;
-        Resources["NoteFontSize"] = 12d * scale;
-        Resources["ResultFontSize"] = 15d * scale;
-        Resources["InitialFontSize"] = 17d * scale;
+        var bodySize = Math.Clamp(_settings.FontSizePixels, 8, 32);
+        Resources["TitleFontSize"] = bodySize * 25d / 13d;
+        Resources["SectionFontSize"] = bodySize * 16d / 13d;
+        Resources["BodyFontSize"] = bodySize;
+        Resources["NoteFontSize"] = bodySize * 12d / 13d;
+        Resources["ResultFontSize"] = bodySize * 15d / 13d;
+        Resources["InitialFontSize"] = bodySize * 17d / 13d;
+        Resources["BodyLineHeight"] = bodySize * 20d / 13d;
     }
 
     private void ApplyInitialWindowPosition()
     {
-        var area = SystemParameters.WorkArea;
-        const double margin = 16;
+        var leftBoundary = SystemParameters.VirtualScreenLeft;
+        var topBoundary = SystemParameters.VirtualScreenTop;
+        var rightBoundary = leftBoundary + SystemParameters.VirtualScreenWidth;
+        var bottomBoundary = topBoundary + SystemParameters.VirtualScreenHeight;
+        Width = Math.Clamp(
+            _settings.LastWidth,
+            MinWidth,
+            SystemParameters.VirtualScreenWidth);
+        Height = Math.Clamp(
+            _settings.LastHeight,
+            MinHeight,
+            SystemParameters.VirtualScreenHeight);
 
-        (Left, Top) = _settings.WindowPosition switch
-        {
-            InitialWindowPosition.RememberLast
-                when _settings.LastLeft is double left &&
-                     _settings.LastTop is double top =>
-                (
-                    Math.Clamp(left, area.Left, Math.Max(area.Left, area.Right - ActualWidth)),
-                    Math.Clamp(top, area.Top, Math.Max(area.Top, area.Bottom - ActualHeight))
-                ),
-            InitialWindowPosition.TopLeft => (area.Left + margin, area.Top + margin),
-            InitialWindowPosition.TopRight => (area.Right - ActualWidth - margin, area.Top + margin),
-            InitialWindowPosition.BottomLeft => (area.Left + margin, area.Bottom - ActualHeight - margin),
-            InitialWindowPosition.BottomRight => (
-                area.Right - ActualWidth - margin,
-                area.Bottom - ActualHeight - margin),
-            _ => (
-                area.Left + (area.Width - ActualWidth) / 2,
-                area.Top + (area.Height - ActualHeight) / 2)
-        };
+        Left = Math.Clamp(
+            _settings.LastLeft ?? leftBoundary +
+                (SystemParameters.VirtualScreenWidth - Width) / 2,
+            leftBoundary,
+            Math.Max(leftBoundary, rightBoundary - Width));
+        Top = Math.Clamp(
+            _settings.LastTop ?? topBoundary +
+                (SystemParameters.VirtualScreenHeight - Height) / 2,
+            topBoundary,
+            Math.Max(topBoundary, bottomBoundary - Height));
+    }
+
+    private void HandleHotkey()
+    {
+        BringMainWindowToFront();
+        _ = AnalyzeAsync();
     }
 
     private async void AnalyzeButton_Click(object sender, RoutedEventArgs e)
@@ -173,12 +267,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         }
 
         SetAnalyzing(true);
-        StatusText = "LDPlayerの画面を解析しています…";
+        StatusText = string.IsNullOrWhiteSpace(_settings.TargetDisplayName)
+            ? "対象アプリを確認しています…"
+            : $"{_settings.TargetDisplayName}の画面を解析しています…";
         StatusBrush = new SolidColorBrush(Color.FromRgb(77, 166, 232));
 
         try
         {
             var analysis = await _analysisService.AnalyzeAsync(
+                _settings,
                 _lifetimeCancellation.Token);
 
             RecognizedTags.Clear();
@@ -193,17 +290,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             {
                 Results.Add(result);
             }
-            _overlayWindow.ShowResults(
-                analysis.RecognizedTags,
-                analysis.Results);
+            StartTargetProcessMonitor(analysis.Target.ProcessId);
 
             _hasAnalyzed = true;
             StatusText = analysis.HasAllTags
-                ? $"{analysis.Target.WindowTitle}から5個のタグを認識しました"
+                ? "解析が完了しました"
                 : $"{analysis.RecognizedTags.Count}/5個を認識しました。結果を確認してください";
             StatusBrush = analysis.HasAllTags
                 ? new SolidColorBrush(Color.FromRgb(72, 190, 128))
                 : new SolidColorBrush(Color.FromRgb(229, 169, 59));
+            BringMainWindowToFront();
         }
         catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested)
         {
@@ -232,7 +328,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        tag.IsSelected = toggleButton.IsChecked == true;
+        UpdateTagSelection(tag, toggleButton.IsChecked == true);
+    }
+
+    internal void UpdateTagSelection(
+        RecognizedTagItem tag,
+        bool isSelected)
+    {
+        tag.IsSelected = isSelected;
         RefreshResults();
     }
 
@@ -248,7 +351,6 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             Results.Add(result);
         }
-        _overlayWindow.ShowResults(selectedTags, Results);
 
         StatusText = selectedTags.Length == 0
             ? "検索対象のタグがありません"
@@ -256,6 +358,57 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         StatusBrush = selectedTags.Length == 0
             ? new SolidColorBrush(Color.FromRgb(229, 169, 59))
             : new SolidColorBrush(Color.FromRgb(72, 190, 128));
+    }
+
+    private void BringMainWindowToFront()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+
+        Activate();
+    }
+
+    private void StartTargetProcessMonitor(int processId)
+    {
+        if (_monitoredProcessId == processId)
+        {
+            return;
+        }
+
+        _monitoredProcessId = processId;
+        var monitor = new ProcessLifetimeMonitor(processId);
+        monitor.GameExited += (_, _) =>
+        {
+            Dispatcher.Invoke(ExitApplication);
+        };
+        _ = MonitorTargetProcessAsync(monitor);
+    }
+
+    private async Task MonitorTargetProcessAsync(
+        IGameLifetimeMonitor monitor)
+    {
+        try
+        {
+            await monitor.WaitForGameAsync(_lifetimeCancellation.Token);
+        }
+        catch (OperationCanceledException)
+            when (_lifetimeCancellation.IsCancellationRequested)
+        {
+        }
+    }
+
+    private void ExitButton_Click(object sender, RoutedEventArgs e)
+    {
+        ExitApplication();
+    }
+
+    private void ExitApplication()
+    {
+        _allowApplicationExit = true;
+        Application.Current.Shutdown();
     }
 
     private void SetAnalyzing(bool value)
@@ -286,6 +439,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     {
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 
+    }
+
+    private string GetWaitingStatusText()
+    {
+        return string.IsNullOrWhiteSpace(_settings.TargetDisplayName)
+            ? "解析する対象アプリが未設定です"
+            : $"{_settings.TargetDisplayName}の公開求人画面を待っています";
     }
 }
 

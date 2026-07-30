@@ -9,45 +9,18 @@ public sealed class WindowsGameWindowLocator : IGameWindowLocator
 {
     public GameWindowInfo? FindGameWindow(GameTargetProfile profile)
     {
-        var matches = new List<GameWindowInfo>();
-
-        EnumWindows((windowHandle, _) =>
-        {
-            if (!IsWindowVisible(windowHandle))
-            {
-                return true;
-            }
-
-            GetWindowThreadProcessId(windowHandle, out var processId);
-
-            try
-            {
-                using var process = Process.GetProcessById((int)processId);
-                var processName = process.ProcessName;
-
-                if (!profile.ProcessNames.Contains(processName, StringComparer.OrdinalIgnoreCase))
-                {
-                    return true;
-                }
-
-                var title = GetWindowTitle(windowHandle);
-                var titleMatches = profile.WindowTitlePatterns.Count == 0 ||
-                                   profile.WindowTitlePatterns.Any(pattern =>
-                                       Regex.IsMatch(title, pattern, RegexOptions.IgnoreCase));
-
-                if (!titleMatches)
-                {
-                    return true;
-                }
-
-                matches.Add(new GameWindowInfo(windowHandle, (int)processId, processName, title));
-                return true;
-            }
-            catch (ArgumentException)
-            {
-                return true;
-            }
-        }, nint.Zero);
+        var matches = GetVisibleWindows()
+            .Where(candidate => profile.ProcessNames.Contains(
+                candidate.ProcessName,
+                StringComparer.OrdinalIgnoreCase))
+            .Where(candidate =>
+                profile.WindowTitlePatterns.Count == 0 ||
+                profile.WindowTitlePatterns.Any(pattern =>
+                    Regex.IsMatch(
+                        candidate.WindowTitle,
+                        pattern,
+                        RegexOptions.IgnoreCase)))
+            .ToArray();
 
         if (!string.IsNullOrWhiteSpace(profile.PreferredWindowTitlePattern))
         {
@@ -64,6 +37,47 @@ public sealed class WindowsGameWindowLocator : IGameWindowLocator
         }
 
         return matches.FirstOrDefault();
+    }
+
+    public IReadOnlyList<GameWindowInfo> GetVisibleWindows()
+    {
+        var windows = new List<GameWindowInfo>();
+
+        EnumWindows((windowHandle, _) =>
+        {
+            if (!IsWindowVisible(windowHandle))
+            {
+                return true;
+            }
+
+            GetWindowThreadProcessId(windowHandle, out var processId);
+
+            try
+            {
+                using var process = Process.GetProcessById((int)processId);
+                var processName = process.ProcessName;
+                var title = GetWindowTitle(windowHandle);
+                if (string.IsNullOrWhiteSpace(title))
+                {
+                    return true;
+                }
+
+                windows.Add(new GameWindowInfo(
+                    windowHandle,
+                    (int)processId,
+                    processName,
+                    title));
+                return true;
+            }
+            catch (ArgumentException)
+            {
+                return true;
+            }
+        }, nint.Zero);
+
+        return windows
+            .OrderBy(window => window.WindowTitle, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray();
     }
 
     private static string GetWindowTitle(nint windowHandle)

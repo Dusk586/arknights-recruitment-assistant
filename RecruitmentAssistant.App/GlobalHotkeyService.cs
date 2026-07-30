@@ -34,14 +34,25 @@ public sealed class GlobalHotkeyService : IDisposable
             return false;
         }
 
-        var modifiers = settings.HotkeyModifiers switch
+        var modifiers = 0u;
+        if (settings.HotkeyModifiers.Contains(
+                "Control",
+                StringComparison.Ordinal))
         {
-            "ControlAlt" => 0x0002u | 0x0001u,
-            "AltShift" => 0x0001u | 0x0004u,
-            "Control" => 0x0002u,
-            "Alt" => 0x0001u,
-            _ => 0x0002u | 0x0004u
-        };
+            modifiers |= 0x0002u;
+        }
+        if (settings.HotkeyModifiers.Contains(
+                "Alt",
+                StringComparison.Ordinal))
+        {
+            modifiers |= 0x0001u;
+        }
+        if (settings.HotkeyModifiers.Contains(
+                "Shift",
+                StringComparison.Ordinal))
+        {
+            modifiers |= 0x0004u;
+        }
 
         _isRegistered = RegisterHotKey(
             _source.Handle,

@@ -3,45 +3,19 @@ using System.Text.Json;
 
 namespace RecruitmentAssistant.App;
 
-public enum AppFontSize
-{
-    Small,
-    MediumSmall,
-    Standard,
-    Large,
-    ExtraLarge
-}
-
-public enum InitialWindowPosition
-{
-    Center,
-    RememberLast,
-    TopLeft,
-    TopRight,
-    BottomLeft,
-    BottomRight
-}
-
-public enum OverlayPosition
-{
-    TopLeft,
-    TopRight,
-    BottomLeft,
-    BottomRight
-}
-
 public sealed record AppSettings
 {
-    public AppFontSize FontSize { get; init; } = AppFontSize.Standard;
-    public InitialWindowPosition WindowPosition { get; init; } = InitialWindowPosition.Center;
+    public double FontSizePixels { get; init; } = 13;
     public bool HotkeyEnabled { get; init; } = true;
     public string HotkeyModifiers { get; init; } = "ControlShift";
     public string HotkeyKey { get; init; } = "R";
-    public bool OverlayEnabled { get; init; } = true;
-    public OverlayPosition OverlayPosition { get; init; } = OverlayPosition.TopRight;
-    public int OverlayAutoHideSeconds { get; init; } = 10;
+    public string TargetDisplayName { get; init; } = "";
+    public string TargetProcessName { get; init; } = "";
+    public string TargetWindowTitle { get; init; } = "";
     public double? LastLeft { get; init; }
     public double? LastTop { get; init; }
+    public double LastWidth { get; init; } = 520;
+    public double LastHeight { get; init; } = 700;
 }
 
 public sealed class AppSettingsService

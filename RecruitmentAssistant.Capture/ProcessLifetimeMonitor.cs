@@ -2,26 +2,27 @@ using System.Diagnostics;
 
 namespace RecruitmentAssistant.Capture;
 
-public sealed class ProcessLifetimeMonitor(string processName) : IGameLifetimeMonitor
+public sealed class ProcessLifetimeMonitor(int processId) : IGameLifetimeMonitor
 {
     public event EventHandler? GameExited;
 
     public async Task WaitForGameAsync(CancellationToken cancellationToken)
     {
-        Process? gameProcess = null;
-
-        while (gameProcess is null)
+        Process gameProcess;
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            gameProcess = Process.GetProcessesByName(processName).FirstOrDefault();
-
-            if (gameProcess is null)
-            {
-                await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
-            }
+            gameProcess = Process.GetProcessById(processId);
+        }
+        catch (ArgumentException)
+        {
+            GameExited?.Invoke(this, EventArgs.Empty);
+            return;
         }
 
-        await gameProcess.WaitForExitAsync(cancellationToken);
+        using (gameProcess)
+        {
+            await gameProcess.WaitForExitAsync(cancellationToken);
+        }
         GameExited?.Invoke(this, EventArgs.Empty);
     }
 }

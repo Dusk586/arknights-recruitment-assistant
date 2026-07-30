@@ -1,4 +1,5 @@
 using RecruitmentAssistant.App;
+using RecruitmentAssistant.Core;
 
 namespace RecruitmentAssistant.Tests;
 
@@ -20,5 +21,14 @@ public sealed class RecruitmentAnalysisServiceTests
         Assert.DoesNotContain(
             "COST回復 + 先鋒 + 召喚",
             beanStalk.SelectedTags);
+    }
+
+    [Fact]
+    public void BuildResults_DoesNotLimitDisplayedResultsToTen()
+    {
+        var results = new RecruitmentAnalysisService().BuildResults(
+            RecruitmentTags.All);
+
+        Assert.True(results.Count > 10);
     }
 }

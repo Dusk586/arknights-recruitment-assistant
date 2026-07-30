@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:local="clr-namespace:RecruitmentAssistant.App"
         Title="公開求人アシスタント"
+        Icon="Assets/app-icon.ico"
         Width="520"
         Height="700"
         MinWidth="440"
@@ -17,6 +18,7 @@
         <sys:Double xmlns:sys="clr-namespace:System;assembly=System.Runtime" x:Key="NoteFontSize">12</sys:Double>
         <sys:Double xmlns:sys="clr-namespace:System;assembly=System.Runtime" x:Key="ResultFontSize">15</sys:Double>
         <sys:Double xmlns:sys="clr-namespace:System;assembly=System.Runtime" x:Key="InitialFontSize">17</sys:Double>
+        <sys:Double xmlns:sys="clr-namespace:System;assembly=System.Runtime" x:Key="BodyLineHeight">20</sys:Double>
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
         <local:EmptyStringToVisibilityConverter x:Key="EmptyStringToVisibilityConverter" />
 
@@ -65,7 +67,7 @@
                                Foreground="#AEBAC7"
                                FontSize="{DynamicResource BodyFontSize}"
                                TextWrapping="Wrap"
-                               LineHeight="20" />
+                               LineHeight="{DynamicResource BodyLineHeight}" />
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -91,20 +93,22 @@
                 <TextBlock Text="公開求人アシスタント"
                        Foreground="#F4F7FA"
                        FontSize="{DynamicResource TitleFontSize}"
-                       FontWeight="SemiBold" />
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap" />
                 <TextBlock Margin="0,6,0,0"
                        Text="ゲーム画面には干渉せず、表示内容だけを解析します"
                        Foreground="#8996A6"
-                       FontSize="{DynamicResource BodyFontSize}" />
+                       FontSize="{DynamicResource BodyFontSize}"
+                       TextWrapping="Wrap" />
             </StackPanel>
             <Button Grid.Column="1"
-                    Width="42"
-                    Height="42"
+                    Width="44"
+                    Height="44"
                     Margin="12,0,0,0"
                     Padding="0"
                     Content="⚙"
                     FontFamily="Segoe UI Symbol"
-                    FontSize="21"
+                    FontSize="20"
                     ToolTip="設定"
                     Click="SettingsButton_Click" />
         </Grid>
@@ -120,6 +124,7 @@
                          Fill="{Binding StatusBrush}" />
                 <TextBlock Text="{Binding StatusText}"
                            Foreground="#DCE3EA"
+                           FontSize="{DynamicResource BodyFontSize}"
                            VerticalAlignment="Center"
                            TextWrapping="Wrap" />
             </DockPanel>
@@ -176,7 +181,8 @@
                     <TextBlock Margin="0,5,0,11"
                                Text="★4以上の確定表示は、募集時間9時間かつ選択タグが維持された場合を想定しています。"
                                Foreground="#7F8C9A"
-                               FontSize="{DynamicResource NoteFontSize}" />
+                               FontSize="{DynamicResource NoteFontSize}"
+                               TextWrapping="Wrap" />
                     <ItemsControl ItemsSource="{Binding Results}" />
                 </StackPanel>
 
@@ -191,21 +197,35 @@
                                    FontWeight="SemiBold"
                                    HorizontalAlignment="Center" />
                         <TextBlock Margin="10,10,10,0"
-                                   Text="LDPlayerで公開求人画面を開き、下のボタンを押してください。別のウィンドウが前面でも解析できます。"
+                                   Text="{Binding InitialInstruction}"
                                    Foreground="#8E9AA8"
+                                   FontSize="{DynamicResource BodyFontSize}"
                                    TextAlignment="Center"
                                    TextWrapping="Wrap"
-                                   LineHeight="20" />
+                                   LineHeight="{DynamicResource BodyLineHeight}" />
                     </StackPanel>
                 </Border>
             </StackPanel>
         </ScrollViewer>
 
-        <Button Grid.Row="6"
-                Height="48"
-                Content="{Binding AnalyzeButtonText}"
-                IsEnabled="{Binding CanAnalyze}"
-                IsDefault="True"
-                Click="AnalyzeButton_Click" />
+        <Grid Grid.Row="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button MinHeight="48"
+                    Content="{Binding AnalyzeButtonText}"
+                    IsEnabled="{Binding CanAnalyze}"
+                    IsDefault="True"
+                    Click="AnalyzeButton_Click" />
+            <Button Grid.Column="2"
+                    MinWidth="124"
+                    MinHeight="48"
+                    Content="アプリを終了"
+                    Foreground="#F4F7FA"
+                    Background="#5A3034"
+                    Click="ExitButton_Click" />
+        </Grid>
     </Grid>
 </Window>

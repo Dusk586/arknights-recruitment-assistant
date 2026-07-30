@@ -1,5 +1,4 @@
-using System.IO;
-using System.Text.Json;
+using System.Text.RegularExpressions;
 using RecruitmentAssistant.Capture;
 using RecruitmentAssistant.Core;
 using RecruitmentAssistant.Vision;
@@ -32,16 +31,27 @@ public sealed class RecruitmentAnalysisService
     private readonly OperatorCatalog _catalog = OperatorCatalogLoader.LoadEmbedded();
 
     public async Task<RecruitmentAnalysis> AnalyzeAsync(
+        AppSettings settings,
         CancellationToken cancellationToken)
     {
-        var profile = LoadTargetProfiles()
-                          .FirstOrDefault(item => item.Id == "ldplayer")
-                      ?? throw new InvalidOperationException(
-                          "LDPlayerの検出設定が見つかりません。");
+        if (string.IsNullOrWhiteSpace(settings.TargetProcessName))
+        {
+            throw new InvalidOperationException(
+                "解析する対象アプリが未設定です。設定から対象アプリを選択してください。");
+        }
+
+        var profile = new GameTargetProfile(
+            "user-selected",
+            settings.TargetDisplayName,
+            [settings.TargetProcessName],
+            string.IsNullOrWhiteSpace(settings.TargetWindowTitle)
+                ? []
+                : [$"^{Regex.Escape(settings.TargetWindowTitle)}$"],
+            null);
 
         var target = _windowLocator.FindGameWindow(profile)
                      ?? throw new InvalidOperationException(
-                         "LDPlayerを検出できませんでした。");
+                         $"{GetTargetName(settings)}を検出できませんでした。設定から対象アプリを確認してください。");
 
         var frame = await _captureService.CaptureAsync(
             target.Handle,
@@ -65,6 +75,13 @@ public sealed class RecruitmentAnalysisService
             recognizedTags,
             results,
             recognizedTags.Count == 5);
+    }
+
+    private static string GetTargetName(AppSettings settings)
+    {
+        return string.IsNullOrWhiteSpace(settings.TargetDisplayName)
+            ? "対象アプリ"
+            : settings.TargetDisplayName;
     }
 
     public IReadOnlyList<RecruitmentResultItem> BuildResults(
@@ -95,7 +112,6 @@ public sealed class RecruitmentAnalysisService
             .ThenBy(item => KindPriority(item.Item.Presentation.Kind))
             .ThenByDescending(item => item.Item.Match.MinimumRarity)
             .ThenBy(item => item.Item.Match.Candidates.Count)
-            .Take(10)
             .Select(item => new RecruitmentResultItem(
                 item.Item.Presentation.Label,
                 string.Join(
@@ -134,26 +150,6 @@ public sealed class RecruitmentAnalysisService
                 other.Count < tags.Count &&
                 other.All(tag => tags.Contains(tag, StringComparer.Ordinal))))
             .ToArray();
-    }
-
-    private static IReadOnlyList<GameTargetProfile> LoadTargetProfiles()
-    {
-        var path = Path.Combine(AppContext.BaseDirectory, "target-profiles.json");
-        if (!File.Exists(path))
-        {
-            throw new FileNotFoundException(
-                "検出対象の設定ファイルが見つかりません。",
-                path);
-        }
-
-        var json = File.ReadAllText(path);
-        return JsonSerializer.Deserialize<GameTargetProfile[]>(
-                   json,
-                   new JsonSerializerOptions
-                   {
-                       PropertyNameCaseInsensitive = true
-                   })
-               ?? [];
     }
 
     private static string FormatCandidates(IReadOnlyList<Operator> candidates)
