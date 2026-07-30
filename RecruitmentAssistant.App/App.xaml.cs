@@ -5,7 +5,7 @@ using System.Windows;
 namespace RecruitmentAssistant.App;
 
 /// <summary>
-/// Interaction logic for App.xaml
+/// アプリケーション全体の起動処理を表します。
 /// </summary>
 public partial class App : Application
 {
