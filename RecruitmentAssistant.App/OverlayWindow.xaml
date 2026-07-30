@@ -1,0 +1,89 @@
+<Window x:Class="RecruitmentAssistant.App.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="公開求人結果"
+        Width="390"
+        SizeToContent="Height"
+        MaxHeight="520"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Topmost="True"
+        AllowsTransparency="True"
+        Background="Transparent">
+    <Border Margin="8"
+            Padding="14"
+            Background="#F20D1219"
+            BorderBrush="#E6B84A"
+            BorderThickness="1"
+            CornerRadius="10"
+            MouseLeftButtonUp="Content_MouseLeftButtonUp">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="15"
+                              ShadowDepth="3"
+                              Opacity="0.55" />
+        </Border.Effect>
+        <StackPanel>
+            <DockPanel>
+                <TextBlock Text="公開求人結果"
+                           Foreground="#F4F7FA"
+                           FontSize="15"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right"
+                        Width="28"
+                        Height="25"
+                        Padding="0"
+                        Content="×"
+                        Foreground="#DCE3EA"
+                        Background="#263343"
+                        BorderThickness="0"
+                        Click="CloseButton_Click" />
+            </DockPanel>
+
+            <TextBlock Margin="0,7,0,9"
+                       Text="{Binding TagsText}"
+                       Foreground="#91A0AF"
+                       FontSize="11"
+                       TextTrimming="CharacterEllipsis" />
+
+            <ItemsControl ItemsSource="{Binding Results}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Margin="0,0,0,7"
+                                Padding="10,8"
+                                Background="#18212D"
+                                CornerRadius="6">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock Text="{Binding Label}"
+                                               Foreground="#F0C75E"
+                                               FontSize="13"
+                                               FontWeight="Bold" />
+                                    <TextBlock Margin="9,0,0,0"
+                                               Text="{Binding SelectedTags}"
+                                               Foreground="#DDE5EC"
+                                               FontSize="11"
+                                               TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                                <TextBlock Margin="0,5,0,0"
+                                           Text="{Binding Candidates}"
+                                           Foreground="#AEBAC7"
+                                           FontSize="11"
+                                           MaxHeight="42"
+                                           TextWrapping="Wrap"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock Text="クリックして通常画面を開く"
+                       HorizontalAlignment="Right"
+                       Foreground="#738191"
+                       FontSize="10" />
+        </StackPanel>
+    </Border>
+</Window>

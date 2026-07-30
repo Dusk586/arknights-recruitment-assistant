@@ -1,0 +1,24 @@
+[
+  {
+    "id": "ldplayer",
+    "displayName": "LDPlayer",
+    "processNames": [
+      "dnplayer"
+    ],
+    "windowTitlePatterns": [
+      "^LDPlayer(?:-\\d+)?$",
+      "アークナイツ",
+      "Arknights"
+    ],
+    "preferredWindowTitlePattern": "^LDPlayer-1$"
+  },
+  {
+    "id": "arknights-pc",
+    "displayName": "アークナイツ PC版",
+    "processNames": [],
+    "windowTitlePatterns": [
+      "アークナイツ",
+      "Arknights"
+    ]
+  }
+]

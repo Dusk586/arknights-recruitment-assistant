@@ -1,0 +1,22 @@
+# Build output
+**/bin/
+**/obj/
+artifacts/
+
+# IDE and user-specific files
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Local agent metadata
+.agents/
+.codex/
+
+# Local settings and logs
+*.log
+settings.json
+
+# OS files
+Thumbs.db
+Desktop.ini
