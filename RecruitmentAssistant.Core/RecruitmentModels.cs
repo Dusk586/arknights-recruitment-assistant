@@ -4,7 +4,8 @@ public sealed record Operator(
     string Name,
     int Rarity,
     IReadOnlySet<string> Tags,
-    bool IsRecruitable = true);
+    bool IsRecruitable = true,
+    DateTimeOffset? AvailableFrom = null);
 
 public sealed record RecruitmentMatch(
     IReadOnlyList<string> SelectedTags,

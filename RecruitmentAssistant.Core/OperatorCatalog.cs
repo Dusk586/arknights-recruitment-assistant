@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 
@@ -48,7 +49,11 @@ public static class OperatorCatalogLoader
                     tags.Add("エリート");
                 }
 
-                return new Operator(source.Name, source.Rarity, tags);
+                return new Operator(
+                    source.Name,
+                    source.Rarity,
+                    tags,
+                    AvailableFrom: ParseAvailableFrom(source));
             })
             .ToArray();
 
@@ -60,10 +65,10 @@ public static class OperatorCatalogLoader
 
     private static void Validate(IReadOnlyList<SourceOperator> operators)
     {
-        if (operators.Count != 156)
+        if (operators.Count < 156)
         {
             throw new InvalidDataException(
-                $"求人データ件数が想定と異なります。expected=156, actual={operators.Count}");
+                $"求人データ件数が確認済みの最低数を下回っています。minimum=156, actual={operators.Count}");
         }
 
         var expectedCounts = new Dictionary<int, int>
@@ -79,10 +84,10 @@ public static class OperatorCatalogLoader
         foreach (var (rarity, expectedCount) in expectedCounts)
         {
             var actualCount = operators.Count(op => op.Rarity == rarity);
-            if (actualCount != expectedCount)
+            if (actualCount < expectedCount)
             {
                 throw new InvalidDataException(
-                    $"★{rarity}の人数が想定と異なります。expected={expectedCount}, actual={actualCount}");
+                    $"★{rarity}の人数が確認済みの最低数を下回っています。minimum={expectedCount}, actual={actualCount}");
             }
         }
 
@@ -103,10 +108,35 @@ public static class OperatorCatalogLoader
         if (operators.Any(op =>
                 string.IsNullOrWhiteSpace(op.Name) ||
                 string.IsNullOrWhiteSpace(op.Type) ||
+                string.IsNullOrWhiteSpace(op.AddDay) ||
                 op.Tags.Count == 0))
         {
             throw new InvalidDataException("必須項目が空のオペレーターが存在します。");
         }
+    }
+
+    private static DateTimeOffset ParseAvailableFrom(
+        SourceOperator source)
+    {
+        if (!DateOnly.TryParseExact(
+                source.AddDay,
+                "yyyy/MM/dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out var date))
+        {
+            throw new InvalidDataException(
+                $"公開求人追加日を読み取れません: {source.Name} / {source.AddDay}");
+        }
+
+        return new DateTimeOffset(
+            date.Year,
+            date.Month,
+            date.Day,
+            16,
+            0,
+            0,
+            TimeSpan.FromHours(9));
     }
 
     private sealed record SourceOperator(
@@ -114,5 +144,6 @@ public static class OperatorCatalogLoader
         string Name,
         int Rarity,
         string Type,
-        IReadOnlyList<string> Tags);
+        IReadOnlyList<string> Tags,
+        string AddDay);
 }

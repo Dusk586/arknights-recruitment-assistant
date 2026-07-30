@@ -41,13 +41,13 @@ public sealed class RecruitmentEngineTests
     {
         var catalog = OperatorCatalogLoader.LoadEmbedded();
 
-        Assert.Equal(156, catalog.Operators.Count);
-        Assert.Equal(33, catalog.Operators.Count(op => op.Rarity == 6));
-        Assert.Equal(54, catalog.Operators.Count(op => op.Rarity == 5));
+        Assert.Equal(160, catalog.Operators.Count);
+        Assert.Equal(35, catalog.Operators.Count(op => op.Rarity == 6));
+        Assert.Equal(55, catalog.Operators.Count(op => op.Rarity == 5));
         Assert.Equal(41, catalog.Operators.Count(op => op.Rarity == 4));
         Assert.Equal(16, catalog.Operators.Count(op => op.Rarity == 3));
         Assert.Equal(5, catalog.Operators.Count(op => op.Rarity == 2));
-        Assert.Equal(7, catalog.Operators.Count(op => op.Rarity == 1));
+        Assert.Equal(8, catalog.Operators.Count(op => op.Rarity == 1));
     }
 
     [Fact]
@@ -192,5 +192,75 @@ public sealed class RecruitmentEngineTests
         Assert.Contains(
             match.Candidates,
             candidate => candidate.Name == "ロボット候補");
+    }
+
+    [Fact]
+    public void FindMatches_ExcludesOperatorBeforeRecruitmentReleaseTime()
+    {
+        var releaseTime = new DateTimeOffset(
+            2026,
+            8,
+            1,
+            16,
+            0,
+            0,
+            TimeSpan.FromHours(9));
+        var futureOperator = new Operator(
+            "未来の候補",
+            4,
+            new HashSet<string> { "前衛", "火力" },
+            AvailableFrom: releaseTime);
+        var engine = new RecruitmentEngine(
+            () => releaseTime.AddTicks(-1));
+
+        var result = engine.FindMatches(["前衛"], [futureOperator]);
+
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public void FindMatches_IncludesOperatorAtRecruitmentReleaseTime()
+    {
+        var releaseTime = new DateTimeOffset(
+            2026,
+            8,
+            1,
+            16,
+            0,
+            0,
+            TimeSpan.FromHours(9));
+        var futureOperator = new Operator(
+            "未来の候補",
+            4,
+            new HashSet<string> { "前衛", "火力" },
+            AvailableFrom: releaseTime);
+        var engine = new RecruitmentEngine(() => releaseTime);
+
+        var result = engine.FindMatches(["前衛"], [futureOperator]);
+
+        var match = Assert.Single(result);
+        Assert.Contains(
+            match.Candidates,
+            candidate => candidate.Name == "未来の候補");
+    }
+
+    [Fact]
+    public void Catalog_UsesFourPmJapanTimeAsRecruitmentReleaseTime()
+    {
+        var catalog = OperatorCatalogLoader.LoadEmbedded();
+        var carnelian = Assert.Single(
+            catalog.Operators,
+            op => op.Name == "カーネリアン");
+
+        Assert.Equal(
+            new DateTimeOffset(
+                2026,
+                7,
+                16,
+                16,
+                0,
+                0,
+                TimeSpan.FromHours(9)),
+            carnelian.AvailableFrom);
     }
 }

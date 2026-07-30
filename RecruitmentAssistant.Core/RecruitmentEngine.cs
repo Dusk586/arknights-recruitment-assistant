@@ -2,6 +2,15 @@ namespace RecruitmentAssistant.Core;
 
 public sealed class RecruitmentEngine
 {
+    private readonly Func<DateTimeOffset> _currentTimeProvider;
+
+    public RecruitmentEngine(
+        Func<DateTimeOffset>? currentTimeProvider = null)
+    {
+        _currentTimeProvider =
+            currentTimeProvider ?? (() => DateTimeOffset.Now);
+    }
+
     public IReadOnlyList<RecruitmentMatch> FindMatches(
         IEnumerable<string> recognizedTags,
         IEnumerable<Operator> operators)
@@ -11,7 +20,13 @@ public sealed class RecruitmentEngine
             .Distinct(StringComparer.Ordinal)
             .ToArray();
 
-        var recruitable = operators.Where(op => op.IsRecruitable).ToArray();
+        var currentTime = _currentTimeProvider();
+        var recruitable = operators
+            .Where(op =>
+                op.IsRecruitable &&
+                (op.AvailableFrom is null ||
+                 op.AvailableFrom <= currentTime))
+            .ToArray();
         var matches = new List<RecruitmentMatch>();
 
         for (var size = 1; size <= Math.Min(3, tags.Length); size++)

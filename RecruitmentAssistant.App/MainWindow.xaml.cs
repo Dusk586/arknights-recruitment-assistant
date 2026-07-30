@@ -411,6 +411,11 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         Application.Current.Shutdown();
     }
 
+    public void ExitForUninstall()
+    {
+        ExitApplication();
+    }
+
     private void SetAnalyzing(bool value)
     {
         _isAnalyzing = value;

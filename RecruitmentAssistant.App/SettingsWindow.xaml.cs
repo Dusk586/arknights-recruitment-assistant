@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
 using RecruitmentAssistant.Capture;
@@ -8,6 +10,7 @@ namespace RecruitmentAssistant.App;
 
 public partial class SettingsWindow : Window
 {
+    private const string StartupShortcutName = "公開求人アシスタント.lnk";
     private readonly AppSettings _settings;
     private string _hotkeyModifiers;
     private string _hotkeyKey;
@@ -22,6 +25,9 @@ public partial class SettingsWindow : Window
         ApplyFontSize(settings.FontSizePixels);
         FontSizeTextBox.Text = settings.FontSizePixels.ToString("0.#");
         HotkeyEnabledCheckBox.IsChecked = settings.HotkeyEnabled;
+        UninstallSection.Visibility = InstallationContext.IsInstallerVersion()
+            ? Visibility.Visible
+            : Visibility.Collapsed;
         UpdateHotkeyText();
         LoadTargetApplications();
     }
@@ -90,12 +96,242 @@ public partial class SettingsWindow : Window
         object sender,
         RoutedEventArgs e)
     {
+        _ = OpenWindowsSettings("ms-settings:startupapps");
+    }
+
+    private void RegisterStartupButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var executablePath = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(executablePath) ||
+            string.Equals(
+                Path.GetFileName(executablePath),
+                "dotnet.exe",
+                StringComparison.OrdinalIgnoreCase) ||
+            executablePath.Contains(
+                $"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}Debug{Path.DirectorySeparatorChar}",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            System.Windows.MessageBox.Show(
+                this,
+                "開発用の起動状態では登録できません。ZIP版の実行ファイルから起動して、もう一度登録してください。",
+                "スタートアップへ登録できません",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        object? shell = null;
+        object? shortcut = null;
         try
         {
-            Process.Start(new ProcessStartInfo("ms-settings:startupapps")
+            var shellType = Type.GetTypeFromProgID("WScript.Shell")
+                ?? throw new InvalidOperationException(
+                    "Windowsのショートカット作成機能を利用できません。");
+            shell = Activator.CreateInstance(shellType)
+                ?? throw new InvalidOperationException(
+                    "Windowsのショートカット作成機能を起動できません。");
+            var shortcutPath = GetStartupShortcutPath();
+            shortcut = shellType.InvokeMember(
+                "CreateShortcut",
+                System.Reflection.BindingFlags.InvokeMethod,
+                null,
+                shell,
+                [shortcutPath]);
+            if (shortcut is null)
+            {
+                throw new InvalidOperationException(
+                    "スタートアップ用ショートカットを作成できません。");
+            }
+
+            var shortcutType = shortcut.GetType();
+            shortcutType.InvokeMember(
+                "TargetPath",
+                System.Reflection.BindingFlags.SetProperty,
+                null,
+                shortcut,
+                [executablePath]);
+            shortcutType.InvokeMember(
+                "WorkingDirectory",
+                System.Reflection.BindingFlags.SetProperty,
+                null,
+                shortcut,
+                [Path.GetDirectoryName(executablePath) ?? AppContext.BaseDirectory]);
+            shortcutType.InvokeMember(
+                "IconLocation",
+                System.Reflection.BindingFlags.SetProperty,
+                null,
+                shortcut,
+                [$"{executablePath},0"]);
+            shortcutType.InvokeMember(
+                "Save",
+                System.Reflection.BindingFlags.InvokeMethod,
+                null,
+                shortcut,
+                null);
+
+            System.Windows.MessageBox.Show(
+                this,
+                "Windows起動時に公開求人アシスタントを起動するよう登録しました。",
+                "スタートアップへ登録しました",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception exception)
+        {
+            ShowStartupOperationError("登録", exception);
+        }
+        finally
+        {
+            ReleaseComObject(shortcut);
+            ReleaseComObject(shell);
+        }
+    }
+
+    private void UnregisterStartupButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        try
+        {
+            var shortcutPath = GetStartupShortcutPath();
+            if (!File.Exists(shortcutPath))
+            {
+                System.Windows.MessageBox.Show(
+                    this,
+                    "スタートアップへの登録は見つかりませんでした。",
+                    "登録されていません",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+                return;
+            }
+
+            File.Delete(shortcutPath);
+            System.Windows.MessageBox.Show(
+                this,
+                "スタートアップへの登録を解除しました。",
+                "登録を解除しました",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception exception)
+        {
+            ShowStartupOperationError("解除", exception);
+        }
+    }
+
+    private void UninstallApplicationButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        var result = System.Windows.MessageBox.Show(
+            this,
+            "公開求人アシスタントをアンインストールしますか？\n続行するとアプリを終了し、アンインストール確認画面を開きます。",
+            "アンインストールの確認",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question,
+            MessageBoxResult.No);
+        if (result != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        var uninstallerPath = InstallationContext.GetUninstallerPath();
+        if (uninstallerPath is null)
+        {
+            System.Windows.MessageBox.Show(
+                this,
+                "登録されているアンインストーラーを確認できませんでした。Windowsの「インストールされているアプリ」から削除してください。",
+                "アンインストールを開始できません",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            LaunchUninstallerAfterExit(uninstallerPath);
+            if (Owner is MainWindow mainWindow)
+            {
+                mainWindow.ExitForUninstall();
+            }
+            else
+            {
+                System.Windows.Application.Current.Shutdown();
+            }
+        }
+        catch (Exception exception)
+        {
+            System.Windows.MessageBox.Show(
+                this,
+                $"アンインストーラーを起動できませんでした。\n{exception.Message}",
+                "アンインストールを開始できません",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private static void LaunchUninstallerAfterExit(string uninstallerPath)
+    {
+        var escapedUninstallerPath = uninstallerPath.Replace("'", "''");
+        var command =
+            $"$process = Get-Process -Id {Environment.ProcessId} -ErrorAction SilentlyContinue; " +
+            "if ($process) { $process.WaitForExit() }; " +
+            $"Start-Process -FilePath '{escapedUninstallerPath}'";
+        var processStartInfo = new ProcessStartInfo("powershell.exe")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+        processStartInfo.ArgumentList.Add("-NoProfile");
+        processStartInfo.ArgumentList.Add("-NonInteractive");
+        processStartInfo.ArgumentList.Add("-WindowStyle");
+        processStartInfo.ArgumentList.Add("Hidden");
+        processStartInfo.ArgumentList.Add("-Command");
+        processStartInfo.ArgumentList.Add(command);
+        _ = Process.Start(processStartInfo)
+            ?? throw new InvalidOperationException(
+                "アンインストール待機処理を開始できません。");
+    }
+
+    private void OpenApplicationFolderButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        try
+        {
+            var executablePath = Environment.ProcessPath;
+            var applicationDirectory = string.IsNullOrWhiteSpace(executablePath)
+                ? AppContext.BaseDirectory
+                : Path.GetDirectoryName(executablePath)
+                  ?? AppContext.BaseDirectory;
+            Process.Start(new ProcessStartInfo(applicationDirectory)
             {
                 UseShellExecute = true
             });
+        }
+        catch (Exception exception)
+        {
+            System.Windows.MessageBox.Show(
+                this,
+                $"配置先を開けませんでした。\n{exception.Message}",
+                "配置先を開けません",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private bool OpenWindowsSettings(string settingsUri)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(settingsUri)
+            {
+                UseShellExecute = true
+            });
+            return true;
         }
         catch (Exception exception)
         {
@@ -105,6 +341,34 @@ public partial class SettingsWindow : Window
                 "設定を開けません",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
+            return false;
+        }
+    }
+
+    private static string GetStartupShortcutPath()
+    {
+        var startupDirectory = Environment.GetFolderPath(
+            Environment.SpecialFolder.Startup);
+        return Path.Combine(startupDirectory, StartupShortcutName);
+    }
+
+    private void ShowStartupOperationError(
+        string operationName,
+        Exception exception)
+    {
+        System.Windows.MessageBox.Show(
+            this,
+            $"スタートアップへの{operationName}に失敗しました。\n{exception.Message}",
+            $"スタートアップへ{operationName}できません",
+            MessageBoxButton.OK,
+            MessageBoxImage.Warning);
+    }
+
+    private static void ReleaseComObject(object? comObject)
+    {
+        if (comObject is not null && Marshal.IsComObject(comObject))
+        {
+            Marshal.FinalReleaseComObject(comObject);
         }
     }
 
@@ -189,6 +453,39 @@ public partial class SettingsWindow : Window
                 modifiers.HasFlag(ModifierKeys.Shift) ? "Shift" : null
             }.Where(value => value is not null));
         _hotkeyKey = key.ToString();
+        UpdateHotkeyText();
+    }
+
+    private void HotkeyInputTextBox_GotKeyboardFocus(
+        object sender,
+        KeyboardFocusChangedEventArgs e)
+    {
+        HotkeyInputTextBox.Background =
+            new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(255, 244, 202));
+        HotkeyInputTextBox.BorderBrush =
+            new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(230, 184, 74));
+        HotkeyInputTextBox.BorderThickness = new Thickness(2);
+        HotkeyInputStatusTextBlock.Text =
+            "キー入力を受付中です。使用するキーの組み合わせを押してください。";
+        HotkeyInputStatusTextBlock.Foreground =
+            new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(240, 199, 94));
+    }
+
+    private void HotkeyInputTextBox_LostKeyboardFocus(
+        object sender,
+        KeyboardFocusChangedEventArgs e)
+    {
+        HotkeyInputTextBox.ClearValue(BackgroundProperty);
+        HotkeyInputTextBox.ClearValue(BorderBrushProperty);
+        HotkeyInputTextBox.ClearValue(BorderThicknessProperty);
+        HotkeyInputStatusTextBlock.Text =
+            "入力欄を選び、使用するキーの組み合わせを押してください。CtrlまたはAltが必要です。";
+        HotkeyInputStatusTextBlock.Foreground =
+            new System.Windows.Media.SolidColorBrush(
+                System.Windows.Media.Color.FromRgb(127, 140, 154));
         UpdateHotkeyText();
     }
 
