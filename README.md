@@ -2,9 +2,14 @@
 
 アークナイツの公開求人画面をWindows側から取得し、認識したタグと求人結果を表示するデスクトップアプリです。
 
-## 最終更新
+## ダウンロード
 
-アプリバージョン：0.9.0
+現在のバージョン：v0.9.0
+
+- [インストーラー版](https://github.com/Dusk586/arknights-recruitment-assistant/releases/latest/download/RecruitmentAssistant-Setup-win-x64.exe)
+- [ZIP版](https://github.com/Dusk586/arknights-recruitment-assistant/releases/latest/download/RecruitmentAssistant-win-x64.zip)
+
+## 最終更新
 
 公開求人データの最終更新日：2026年7月16日
 
