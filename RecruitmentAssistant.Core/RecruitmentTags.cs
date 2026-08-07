@@ -66,10 +66,26 @@ public static class RecruitmentTags
 
         foreach (var line in normalizedLines)
         {
+            var matchedAliases = new List<string>();
+
             foreach (var (alias, canonical) in candidates)
             {
-                if (line.Contains(Compact(alias), StringComparison.OrdinalIgnoreCase) &&
-                    !results.Contains(canonical, StringComparer.Ordinal))
+                var compactAlias = Compact(alias);
+                if (!line.Contains(compactAlias, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                // 長いタグ名に含まれる短いタグを、別の認識結果として追加しない。
+                // 例: 「上級エリート」に一致した後の「エリート」は無視する。
+                if (matchedAliases.Any(matchedAlias =>
+                        matchedAlias.Contains(compactAlias, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                matchedAliases.Add(compactAlias);
+                if (!results.Contains(canonical, StringComparer.Ordinal))
                 {
                     results.Add(canonical);
                 }

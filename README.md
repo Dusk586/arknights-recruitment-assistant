@@ -124,9 +124,9 @@ Windows x64向けのZIP版、インストーラー版、SHA-256一覧は、
 生成先：
 
 ```text
-artifacts\release\RecruitmentAssistant-0.9.1-win-x64.zip
-artifacts\release\RecruitmentAssistant-Setup-0.9.1-win-x64.exe
-artifacts\release\SHA256SUMS-0.9.1.txt
+artifacts\release\RecruitmentAssistant-0.9.2-win-x64.zip
+artifacts\release\RecruitmentAssistant-Setup-0.9.2-win-x64.exe
+artifacts\release\SHA256SUMS-0.9.2.txt
 ```
 
 インストール後は、スタートメニューまたは次のPowerShellコマンドから起動できます。
