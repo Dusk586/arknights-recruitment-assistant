@@ -4,13 +4,6 @@
 
 本ツールは非公式のファンメイドツールであり、HypergryphおよびYostarとは関係ありません。
 
-## ダウンロード
-
-現在のバージョン：v0.9.1
-
-- [インストーラー版](https://github.com/Dusk586/arknights-recruitment-assistant/releases/latest/download/RecruitmentAssistant-Setup-win-x64.exe)
-- [ZIP版](https://github.com/Dusk586/arknights-recruitment-assistant/releases/latest/download/RecruitmentAssistant-win-x64.zip)
-
 ## 最終更新
 
 公開求人データの最終更新日：2026年7月16日
