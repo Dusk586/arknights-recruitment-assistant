@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -11,9 +12,12 @@ namespace RecruitmentAssistant.App;
 public partial class SettingsWindow : Window
 {
     private const string StartupShortcutName = "公開求人アシスタント.lnk";
+    private const string LatestReleasePageUrl =
+        "https://github.com/Dusk586/arknights-recruitment-assistant/releases/latest";
     private readonly AppSettings _settings;
     private string _hotkeyModifiers;
     private string _hotkeyKey;
+    private bool _allowClose;
     private readonly WindowsGameWindowLocator _windowLocator = new();
 
     public SettingsWindow(AppSettings settings)
@@ -24,15 +28,58 @@ public partial class SettingsWindow : Window
         _hotkeyKey = settings.HotkeyKey;
         ApplyFontSize(settings.FontSizePixels);
         FontSizeTextBox.Text = settings.FontSizePixels.ToString("0.#");
+        AutomaticReturnSecondsTextBox.Text =
+            settings.AutomaticReturnSeconds.ToString();
+        OverlayDisplaySecondsTextBox.Text =
+            settings.OverlayDisplaySeconds.ToString();
+        ThemeModeComboBox.ItemsSource = new[]
+        {
+            new ThemeModeChoice(
+                AppThemeManager.SystemMode,
+                "Windowsの設定に合わせる"),
+            new ThemeModeChoice(AppThemeManager.LightMode, "ライト"),
+            new ThemeModeChoice(AppThemeManager.DarkMode, "ダーク")
+        };
+        ThemeModeComboBox.SelectedValue = settings.ThemeMode;
+        if (ThemeModeComboBox.SelectedIndex < 0)
+        {
+            ThemeModeComboBox.SelectedValue = AppThemeManager.SystemMode;
+        }
         HotkeyEnabledCheckBox.IsChecked = settings.HotkeyEnabled;
+        VersionSummaryTextBlock.Text =
+            $"現在：v{GitHubReleaseChecker.CurrentVersionText}　最新：確認中…";
         UninstallSection.Visibility = InstallationContext.IsInstallerVersion()
             ? Visibility.Visible
             : Visibility.Collapsed;
         UpdateHotkeyText();
         LoadTargetApplications();
+        Loaded += SettingsWindow_Loaded;
+        Closing += SettingsWindow_Closing;
     }
 
     public AppSettings? SavedSettings { get; private set; }
+
+    private async void SettingsWindow_Loaded(object sender, RoutedEventArgs e)
+    {
+        var checkResult = await GitHubReleaseChecker.CheckAsync();
+        VersionSummaryTextBlock.Text = checkResult.Release is { } release
+            ? $"現在：v{GitHubReleaseChecker.CurrentVersionText}　最新：{release.VersionText}"
+            : $"現在：v{GitHubReleaseChecker.CurrentVersionText}　最新：取得できませんでした";
+    }
+
+    private void ShowReleaseNotesButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        ReleaseNotesWindow.ShowFor(this);
+    }
+
+    private void OpenDownloadPageButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        App.OpenReleasePage(LatestReleasePageUrl);
+    }
 
     private void ApplyFontSize(double requestedSize)
     {
@@ -45,6 +92,17 @@ public partial class SettingsWindow : Window
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!TryPrepareSavedSettings())
+        {
+            return;
+        }
+
+        _allowClose = true;
+        DialogResult = true;
+    }
+
+    private bool TryPrepareSavedSettings()
+    {
         if (!double.TryParse(FontSizeTextBox.Text, out var fontSize) ||
             fontSize is < 8 or > 32)
         {
@@ -54,7 +112,35 @@ public partial class SettingsWindow : Window
                 "設定を確認してください",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
-            return;
+            return false;
+        }
+
+        if (!int.TryParse(
+                AutomaticReturnSecondsTextBox.Text,
+                out var automaticReturnSeconds) ||
+            automaticReturnSeconds < 1)
+        {
+            System.Windows.MessageBox.Show(
+                this,
+                "通常モードへ戻るまでの時間は、1秒以上の整数で入力してください。",
+                "設定を確認してください",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return false;
+        }
+
+        if (!int.TryParse(
+                OverlayDisplaySecondsTextBox.Text,
+                out var overlayDisplaySeconds) ||
+            overlayDisplaySeconds < 1)
+        {
+            System.Windows.MessageBox.Show(
+                this,
+                "結果を前面に表示する時間は、1秒以上の整数で入力してください。",
+                "設定を確認してください",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return false;
         }
 
         if (TargetApplicationComboBox.SelectedItem is not
@@ -66,12 +152,16 @@ public partial class SettingsWindow : Window
                 "設定を確認してください",
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
-            return;
+            return false;
         }
 
         SavedSettings = _settings with
         {
             FontSizePixels = fontSize,
+            ThemeMode = ThemeModeComboBox.SelectedValue as string
+                ?? AppThemeManager.SystemMode,
+            AutomaticReturnSeconds = automaticReturnSeconds,
+            OverlayDisplaySeconds = overlayDisplaySeconds,
             HotkeyEnabled = HotkeyEnabledCheckBox.IsChecked == true,
             HotkeyModifiers = _hotkeyModifiers,
             HotkeyKey = _hotkeyKey,
@@ -82,7 +172,70 @@ public partial class SettingsWindow : Window
             TargetProcessName = selectedTarget.ProcessName,
             TargetWindowTitle = selectedTarget.WindowTitle
         };
-        DialogResult = true;
+        return true;
+    }
+
+    private void SettingsWindow_Closing(object? sender, CancelEventArgs e)
+    {
+        if (_allowClose || !HasUnsavedChanges())
+        {
+            return;
+        }
+
+        var action = UnsavedSettingsWindow.ShowFor(this);
+        if (action == UnsavedSettingsAction.ReturnToSettings)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        if (action == UnsavedSettingsAction.SaveAndClose &&
+            !TryPrepareSavedSettings())
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        _allowClose = true;
+    }
+
+    private bool HasUnsavedChanges()
+    {
+        var selectedTarget = TargetApplicationComboBox.SelectedItem as
+            TargetApplicationChoice;
+        return FontSizeTextBox.Text != _settings.FontSizePixels.ToString("0.#") ||
+               AutomaticReturnSecondsTextBox.Text !=
+               _settings.AutomaticReturnSeconds.ToString() ||
+               OverlayDisplaySecondsTextBox.Text !=
+               _settings.OverlayDisplaySeconds.ToString() ||
+               !string.Equals(
+                   ThemeModeComboBox.SelectedValue as string,
+                   _settings.ThemeMode,
+                   StringComparison.Ordinal) ||
+               HotkeyEnabledCheckBox.IsChecked != _settings.HotkeyEnabled ||
+               !string.Equals(
+                   _hotkeyModifiers,
+                   _settings.HotkeyModifiers,
+                   StringComparison.Ordinal) ||
+               !string.Equals(
+                   _hotkeyKey,
+                   _settings.HotkeyKey,
+                   StringComparison.Ordinal) ||
+               !string.Equals(
+                   selectedTarget?.ProcessName,
+                   _settings.TargetProcessName,
+                   StringComparison.OrdinalIgnoreCase) ||
+               !string.Equals(
+                   selectedTarget?.WindowTitle,
+                   _settings.TargetWindowTitle,
+                   StringComparison.Ordinal);
+    }
+
+    private void SecondsTextBox_PreviewTextInput(
+        object sender,
+        TextCompositionEventArgs e)
+    {
+        e.Handled = e.Text.Any(character => !char.IsDigit(character));
     }
 
     private void RefreshApplicationsButton_Click(
@@ -508,6 +661,8 @@ public partial class SettingsWindow : Window
         HotkeyInputTextBox.Text = string.Join(" + ", labels);
     }
 }
+
+public sealed record ThemeModeChoice(string Mode, string DisplayName);
 
 public sealed record TargetApplicationChoice(
     string DisplayName,

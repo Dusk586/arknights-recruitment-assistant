@@ -61,6 +61,17 @@ public sealed class RecruitmentEngineTests
             tags);
     }
 
+    [Theory]
+    [InlineData("ム ロ")]
+    [InlineData("ムロ")]
+    public void NormalizeRecognizedText_CorrectsHealingTagOcrError(
+        string recognizedText)
+    {
+        var tags = RecruitmentTags.NormalizeRecognizedText([recognizedText]);
+
+        Assert.Equal(["治療"], tags);
+    }
+
     [Fact]
     public void FindMatches_DoesNotIncludeSixStarWithoutTopOperator()
     {

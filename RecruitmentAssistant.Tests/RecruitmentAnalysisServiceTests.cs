@@ -31,4 +31,38 @@ public sealed class RecruitmentAnalysisServiceTests
 
         Assert.True(results.Count > 10);
     }
+
+    [Fact]
+    public void BuildResults_ProvidesRobotOnlyCandidatesForOverlay()
+    {
+        var results = new RecruitmentAnalysisService().BuildResults(
+            ["ロボット", "近距離"]);
+
+        var robotResults = results
+            .Where(result => result.IsRobotResult)
+            .ToArray();
+
+        Assert.NotEmpty(robotResults);
+        Assert.All(robotResults, result =>
+        {
+            Assert.Contains("ロボット", result.OverlaySelectedTags);
+            Assert.Contains("★1", result.OverlayCandidates);
+            Assert.DoesNotContain("★2", result.OverlayCandidates);
+            Assert.DoesNotContain("★3", result.OverlayCandidates);
+            Assert.DoesNotContain("★4", result.OverlayCandidates);
+            Assert.DoesNotContain("★5", result.OverlayCandidates);
+            Assert.DoesNotContain("★6", result.OverlayCandidates);
+        });
+    }
+
+    [Fact]
+    public void BuildResults_ExcludesRobotCandidatesFromGuaranteedOverlayFrame()
+    {
+        var result = Assert.Single(
+            new RecruitmentAnalysisService().BuildResults(["爆発力"]),
+            item => item.Kind != RecruitmentMatchKind.CandidateList);
+
+        Assert.Contains("★4", result.OverlayCandidates);
+        Assert.DoesNotContain("★1", result.OverlayCandidates);
+    }
 }

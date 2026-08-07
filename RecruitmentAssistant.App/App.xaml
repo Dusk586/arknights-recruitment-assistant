@@ -4,6 +4,30 @@
              xmlns:local="clr-namespace:RecruitmentAssistant.App"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-         
+        <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#0D1219" />
+        <SolidColorBrush x:Key="OverlayBackgroundBrush" Color="#F20D1219" />
+        <SolidColorBrush x:Key="SurfaceBrush" Color="#18212D" />
+        <SolidColorBrush x:Key="SurfaceAltBrush" Color="#141C26" />
+        <SolidColorBrush x:Key="SurfaceMutedBrush" Color="#263343" />
+        <SolidColorBrush x:Key="PrimaryTextBrush" Color="#F4F7FA" />
+        <SolidColorBrush x:Key="SecondaryTextBrush" Color="#DCE3EA" />
+        <SolidColorBrush x:Key="ResultTextBrush" Color="#AEBAC7" />
+        <SolidColorBrush x:Key="MutedTextBrush" Color="#8996A6" />
+        <SolidColorBrush x:Key="NoteTextBrush" Color="#7F8C9A" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#E6B84A" />
+        <SolidColorBrush x:Key="AccentTextBrush" Color="#F0C75E" />
+        <SolidColorBrush x:Key="ButtonTextBrush" Color="#111820" />
+        <SolidColorBrush x:Key="ActionBrush" Color="#294E6B" />
+        <SolidColorBrush x:Key="ActionTextBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="MainActionBrush" Color="#294E6B" />
+        <SolidColorBrush x:Key="MainActionTextBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="OverlayBorderBrush" Color="#22D6E7" />
+        <SolidColorBrush x:Key="RobotAccentBrush" Color="#67D5C0" />
+        <SolidColorBrush x:Key="TagBackgroundBrush" Color="#151D27" />
+        <SolidColorBrush x:Key="TagForegroundBrush" Color="#758190" />
+        <SolidColorBrush x:Key="TagSelectedBackgroundBrush" Color="#2E4053" />
+        <SolidColorBrush x:Key="ControlBorderBrush" Color="#3A4A5D" />
+        <SolidColorBrush x:Key="DangerBrush" Color="#5A3034" />
+        <SolidColorBrush x:Key="DangerTextBrush" Color="#F4F7FA" />
     </Application.Resources>
 </Application>

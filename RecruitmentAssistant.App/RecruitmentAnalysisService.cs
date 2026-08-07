@@ -16,7 +16,10 @@ public sealed record RecruitmentResultItem(
     string SelectedTags,
     string Candidates,
     RecruitmentMatchKind Kind,
-    int GuaranteedRarity);
+    int GuaranteedRarity,
+    bool IsRobotResult,
+    string OverlaySelectedTags,
+    string OverlayCandidates);
 
 public sealed class RecruitmentAnalysisService
 {
@@ -31,6 +34,25 @@ public sealed class RecruitmentAnalysisService
     private readonly OperatorCatalog _catalog = OperatorCatalogLoader.LoadEmbedded();
 
     public async Task<RecruitmentAnalysis> AnalyzeAsync(
+        AppSettings settings,
+        CancellationToken cancellationToken)
+    {
+        var analysis = await AnalyzeCoreAsync(settings, cancellationToken);
+        if (analysis.RecognizedTags.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "公開求人タグを認識できませんでした。公開求人画面を開いて再試行してください。");
+        }
+
+        return analysis;
+    }
+
+    public Task<RecruitmentAnalysis> AnalyzeForMonitoringAsync(
+        AppSettings settings,
+        CancellationToken cancellationToken) =>
+        AnalyzeCoreAsync(settings, cancellationToken);
+
+    private async Task<RecruitmentAnalysis> AnalyzeCoreAsync(
         AppSettings settings,
         CancellationToken cancellationToken)
     {
@@ -61,12 +83,6 @@ public sealed class RecruitmentAnalysisService
             cancellationToken);
         var recognizedTags = RecruitmentTags.NormalizeRecognizedText(
             recognizedLines.Select(line => line.Text));
-
-        if (recognizedTags.Count == 0)
-        {
-            throw new InvalidOperationException(
-                "公開求人タグを認識できませんでした。公開求人画面を開いて再試行してください。");
-        }
 
         var results = BuildResults(recognizedTags);
 
@@ -112,15 +128,49 @@ public sealed class RecruitmentAnalysisService
             .ThenBy(item => KindPriority(item.Item.Presentation.Kind))
             .ThenByDescending(item => item.Item.Match.MinimumRarity)
             .ThenBy(item => item.Item.Match.Candidates.Count)
-            .Select(item => new RecruitmentResultItem(
-                item.Item.Presentation.Label,
-                string.Join(
-                    " / ",
-                    item.TagCombinations.Select(tags => string.Join(" + ", tags))),
-                FormatCandidates(item.Item.Match.Candidates),
-                item.Item.Presentation.Kind,
-                item.Item.Match.MinimumRarity))
+            .Select(item =>
+            {
+                var isRobotResult = item.TagCombinations.Any(tags =>
+                    tags.Contains("ロボット", StringComparer.Ordinal));
+                var overlayTagCombinations = isRobotResult
+                    ? item.TagCombinations.Where(tags =>
+                        tags.Contains("ロボット", StringComparer.Ordinal))
+                    : item.TagCombinations;
+                var overlayCandidates = isRobotResult
+                    ? item.Item.Match.Candidates.Where(candidate =>
+                        candidate.Rarity == 1)
+                    : item.Item.Match.Candidates.Where(candidate =>
+                        candidate.Rarity >= 4);
+
+                return new RecruitmentResultItem(
+                    item.Item.Presentation.Label,
+                    FormatTagCombinations(item.TagCombinations),
+                    FormatCandidates(item.Item.Match.Candidates),
+                    item.Item.Presentation.Kind,
+                    GetGuaranteedRarity(item.Item.Match, isRobotResult),
+                    isRobotResult,
+                    FormatTagCombinations(overlayTagCombinations),
+                    FormatCandidates(overlayCandidates));
+            })
             .ToArray();
+    }
+
+    private static string FormatTagCombinations(
+        IEnumerable<IReadOnlyList<string>> combinations) =>
+        string.Join(
+            " / ",
+            combinations.Select(tags => string.Join(" + ", tags)));
+
+    private static int GetGuaranteedRarity(
+        RecruitmentMatch match,
+        bool isRobotResult)
+    {
+        var candidates = isRobotResult
+            ? match.Candidates.Where(candidate => candidate.Rarity == 1)
+            : match.Candidates.Where(candidate => candidate.Rarity != 1);
+        return candidates.Select(candidate => candidate.Rarity)
+            .DefaultIfEmpty(0)
+            .Min();
     }
 
     private static string ResultIdentity(PresentedMatch item)
@@ -152,7 +202,7 @@ public sealed class RecruitmentAnalysisService
             .ToArray();
     }
 
-    private static string FormatCandidates(IReadOnlyList<Operator> candidates)
+    private static string FormatCandidates(IEnumerable<Operator> candidates)
     {
         return string.Join(
             Environment.NewLine,

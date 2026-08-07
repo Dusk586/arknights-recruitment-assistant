@@ -41,10 +41,6 @@ Source: "..\artifacts\publish\win-x64\*"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExecutable}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExecutable}"; Tasks: desktopicon
-
-[Tasks]
-Name: "desktopicon"; Description: "デスクトップにショートカットを作成する"; GroupDescription: "追加するショートカット:"; Flags: unchecked
 
 [Registry]
 Root: HKCU; Subkey: "Software\RecruitmentAssistant"; ValueType: string; ValueName: "InstalledExecutable"; ValueData: "{app}\{#AppExecutable}"; Flags: uninsdeletevalue uninsdeletekeyifempty
@@ -52,6 +48,44 @@ Root: HKCU; Subkey: "Software\RecruitmentAssistant"; ValueType: string; ValueNam
 
 [UninstallDelete]
 Type: files; Name: "{userstartup}\公開求人アシスタント.lnk"
+Type: files; Name: "{autodesktop}\{#AppName}.lnk"
 
 [Run]
 Filename: "{app}\{#AppExecutable}"; Description: "{#AppName}を起動する"; Flags: nowait postinstall skipifsilent
+
+[Code]
+var
+  DesktopShortcutCheckBox: TNewCheckBox;
+
+procedure InitializeWizard;
+begin
+  { インストール完了画面にデスクトップショートカットの選択項目を追加します。 }
+  DesktopShortcutCheckBox := TNewCheckBox.Create(WizardForm);
+  DesktopShortcutCheckBox.Parent := WizardForm.FinishedPage;
+  DesktopShortcutCheckBox.Left := WizardForm.RunList.Left;
+  DesktopShortcutCheckBox.Top := WizardForm.RunList.Top;
+  DesktopShortcutCheckBox.Width := WizardForm.RunList.Width;
+  DesktopShortcutCheckBox.Caption :=
+    'デスクトップにショートカットを作成する';
+  DesktopShortcutCheckBox.Checked := False;
+
+  { 既存の「アプリを起動する」項目と重ならないよう位置を下げます。 }
+  WizardForm.IncTopDecHeight(WizardForm.RunList, ScaleY(24));
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if (CurPageID = wpFinished) and DesktopShortcutCheckBox.Checked then
+  begin
+    CreateShellLink(
+      ExpandConstant('{autodesktop}\{#AppName}.lnk'),
+      '{#AppName}',
+      ExpandConstant('{app}\{#AppExecutable}'),
+      '',
+      ExpandConstant('{app}'),
+      ExpandConstant('{app}\{#AppExecutable}'),
+      0,
+      SW_SHOWNORMAL);
+  end;
+end;

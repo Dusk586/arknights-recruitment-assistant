@@ -30,6 +30,12 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private bool _allowApplicationExit;
     private bool _hasShownBackgroundNotice;
     private int? _monitoredProcessId;
+    private CancellationTokenSource? _automaticMonitoringCancellation;
+    private AutomaticOverlayWindow? _automaticOverlayWindow;
+    private bool _isAutomaticMonitoring;
+    private bool _hadCompleteRecognitionOnPreviousCycle;
+    private string _lastAutomaticTagSignature = "";
+    private Forms.ToolStripMenuItem _automaticModeMenuItem = null!;
 
     public MainWindow()
     {
@@ -61,7 +67,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     }
 
     public bool CanAnalyze => !_isAnalyzing;
-    public string AnalyzeButtonText => _isAnalyzing ? "解析中…" : _hasAnalyzed ? "もう一度解析" : "画面を解析";
+    public string AnalyzeButtonText => _isAnalyzing ? "解析中…" : "解析";
     public bool HasRecognizedTags => RecognizedTags.Count > 0;
     public bool ShowInitialMessage => !_hasAnalyzed && !_isAnalyzing;
     public string InitialInstruction =>
@@ -86,6 +92,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     protected override void OnClosed(EventArgs e)
     {
         SaveWindowPlacement();
+        SaveOverlayPlacement();
+        _automaticMonitoringCancellation?.Cancel();
+        _automaticMonitoringCancellation?.Dispose();
+        _automaticMonitoringCancellation = null;
         _settingsService.Save(_settings);
         _hotkeyService?.Dispose();
         _trayIcon.Visible = false;
@@ -108,11 +118,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         contextMenu.Items.Add(
             "ウィンドウを表示",
             null,
-            (_, _) => Dispatcher.Invoke(BringMainWindowToFront));
+            (_, _) => Dispatcher.Invoke(ShowNormalMode));
         contextMenu.Items.Add(
             "再解析",
             null,
             (_, _) => Dispatcher.Invoke(HandleHotkey));
+        _automaticModeMenuItem = new Forms.ToolStripMenuItem(
+            "自動監視を開始",
+            null,
+            (_, _) => Dispatcher.Invoke(ToggleAutomaticMonitoring));
+        contextMenu.Items.Add(_automaticModeMenuItem);
         contextMenu.Items.Add(new Forms.ToolStripSeparator());
         contextMenu.Items.Add(
             "アプリを終了",
@@ -126,8 +141,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             ContextMenuStrip = contextMenu,
             Visible = true
         };
-        trayIcon.DoubleClick += (_, _) =>
-            Dispatcher.Invoke(BringMainWindowToFront);
+        trayIcon.DoubleClick += (_, _) => Dispatcher.Invoke(ShowNormalMode);
         return trayIcon;
     }
 
@@ -181,14 +195,15 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             Owner = this
         };
 
-        if (settingsWindow.ShowDialog() != true ||
-            settingsWindow.SavedSettings is null)
+        _ = settingsWindow.ShowDialog();
+        if (settingsWindow.SavedSettings is null)
         {
             return;
         }
 
         _settings = settingsWindow.SavedSettings;
         _settingsService.Save(_settings);
+        AppThemeManager.Apply(_settings.ThemeMode);
         ApplyFontSize();
         RegisterHotkey();
         OnPropertyChanged(nameof(InitialInstruction));
@@ -196,6 +211,40 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         {
             StatusText = GetWaitingStatusText();
         }
+    }
+
+    internal bool IsUpdateVersionIgnored(string versionText) =>
+        string.Equals(
+            _settings.IgnoredUpdateVersion,
+            versionText,
+            StringComparison.OrdinalIgnoreCase);
+
+    internal void IgnoreUpdateVersion(string versionText)
+    {
+        _settings = _settings with
+        {
+            IgnoredUpdateVersion = versionText
+        };
+        _settingsService.Save(_settings);
+    }
+
+    internal void ShowReleaseNotesIfNeeded()
+    {
+        var currentVersion = GitHubReleaseChecker.CurrentVersionText;
+        if (string.Equals(
+                _settings.LastShownReleaseNotesVersion,
+                currentVersion,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        ReleaseNotesWindow.ShowFor(this);
+        _settings = _settings with
+        {
+            LastShownReleaseNotesVersion = currentVersion
+        };
+        _settingsService.Save(_settings);
     }
 
     private void RegisterHotkey()
@@ -250,8 +299,216 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void HandleHotkey()
     {
+        if (_isAutomaticMonitoring)
+        {
+            ReturnToNormalMode();
+            return;
+        }
+
         BringMainWindowToFront();
         _ = AnalyzeAsync();
+    }
+
+    private async void StartAutomaticMonitoringButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        await StartAutomaticMonitoringAsync();
+    }
+
+    private void ToggleAutomaticMonitoring()
+    {
+        if (_isAutomaticMonitoring)
+        {
+            ReturnToNormalMode();
+        }
+        else
+        {
+            _ = StartAutomaticMonitoringAsync();
+        }
+    }
+
+    private async Task StartAutomaticMonitoringAsync()
+    {
+        if (_isAutomaticMonitoring)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_settings.TargetProcessName))
+        {
+            StatusText = "設定から解析する対象アプリを選択してください";
+            StatusBrush = new SolidColorBrush(Color.FromRgb(229, 169, 59));
+            BringMainWindowToFront();
+            return;
+        }
+
+        SaveWindowPlacement();
+        _isAutomaticMonitoring = true;
+        _automaticModeMenuItem.Text = "通常モードへ戻る";
+        _automaticMonitoringCancellation =
+            CancellationTokenSource.CreateLinkedTokenSource(
+                _lifetimeCancellation.Token);
+        Hide();
+        _trayIcon.ShowBalloonTip(
+            2500,
+            "自動監視を開始しました",
+            "5個の公開求人タグを認識すると、オーバーレイを表示します。",
+            Forms.ToolTipIcon.Info);
+
+        await MonitorRecruitmentScreenAsync(
+            _automaticMonitoringCancellation.Token);
+    }
+
+    private async Task MonitorRecruitmentScreenAsync(
+        CancellationToken cancellationToken)
+    {
+        var lastCompleteRecognition = DateTimeOffset.Now;
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                try
+                {
+                    var analysis = await _analysisService
+                        .AnalyzeForMonitoringAsync(_settings, cancellationToken);
+                    StartTargetProcessMonitor(analysis.Target.ProcessId);
+                    var recognizedCount = analysis.RecognizedTags.Count;
+                    if (recognizedCount == 5)
+                    {
+                        lastCompleteRecognition = DateTimeOffset.Now;
+                        var tagSignature = string.Join(
+                            "\u001f",
+                            analysis.RecognizedTags.Order(StringComparer.Ordinal));
+                        var shouldPresent =
+                            !_hadCompleteRecognitionOnPreviousCycle ||
+                            !string.Equals(
+                                _lastAutomaticTagSignature,
+                                tagSignature,
+                                StringComparison.Ordinal);
+                        ShowOrUpdateAutomaticOverlay(analysis, shouldPresent);
+                        _lastAutomaticTagSignature = tagSignature;
+                        _hadCompleteRecognitionOnPreviousCycle = true;
+                    }
+                    else
+                    {
+                        _hadCompleteRecognitionOnPreviousCycle = false;
+                        _automaticOverlayWindow?.UpdateRecognitionCount(
+                            recognizedCount);
+                    }
+                }
+                catch (OperationCanceledException)
+                    when (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch
+                {
+                    _hadCompleteRecognitionOnPreviousCycle = false;
+                    _automaticOverlayWindow?.UpdateRecognitionCount(0);
+                }
+
+                if (DateTimeOffset.Now - lastCompleteRecognition >=
+                    TimeSpan.FromSeconds(_settings.AutomaticReturnSeconds))
+                {
+                    ReturnToNormalMode();
+                    return;
+                }
+
+                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+            }
+        }
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private void ShowOrUpdateAutomaticOverlay(
+        RecruitmentAnalysis analysis,
+        bool shouldPresent)
+    {
+        var guaranteedResults = analysis.Results.Where(result =>
+            !result.IsRobotResult &&
+            result.Kind != RecruitmentAssistant.Core.RecruitmentMatchKind.CandidateList);
+        IEnumerable<RecruitmentResultItem> robotResults =
+            analysis.RecognizedTags.Contains(
+                "ロボット",
+                StringComparer.Ordinal)
+            ? analysis.Results.Where(result => result.IsRobotResult)
+            : Array.Empty<RecruitmentResultItem>();
+
+        if (_automaticOverlayWindow is null)
+        {
+            _automaticOverlayWindow = new AutomaticOverlayWindow(_settings);
+            _automaticOverlayWindow.MonitoringStopRequested += (_, _) =>
+                ReturnToNormalMode();
+            _automaticOverlayWindow.Closed += (_, _) =>
+            {
+                _automaticOverlayWindow = null;
+            };
+        }
+
+        _automaticOverlayWindow.UpdateRecognitionCount(5);
+        _automaticOverlayWindow.UpdateResults(
+            guaranteedResults,
+            robotResults);
+        if (shouldPresent)
+        {
+            _automaticOverlayWindow.PresentFor(
+                TimeSpan.FromSeconds(_settings.OverlayDisplaySeconds));
+        }
+    }
+
+    private void SaveOverlayPlacement()
+    {
+        if (_automaticOverlayWindow is null)
+        {
+            return;
+        }
+
+        _settings = _settings with
+        {
+            OverlayLeft = _automaticOverlayWindow.Left,
+            OverlayTop = _automaticOverlayWindow.Top,
+            OverlayWidth = _automaticOverlayWindow.PersistentWidth,
+            OverlayHeight = _automaticOverlayWindow.PersistentHeight
+        };
+        _settingsService.Save(_settings);
+    }
+
+    private void ShowNormalMode()
+    {
+        if (_isAutomaticMonitoring)
+        {
+            ReturnToNormalMode();
+        }
+        else
+        {
+            BringMainWindowToFront();
+        }
+    }
+
+    private void ReturnToNormalMode()
+    {
+        if (!_isAutomaticMonitoring)
+        {
+            BringMainWindowToFront();
+            return;
+        }
+
+        SaveOverlayPlacement();
+        _automaticMonitoringCancellation?.Cancel();
+        _automaticMonitoringCancellation?.Dispose();
+        _automaticMonitoringCancellation = null;
+        _automaticOverlayWindow?.Close();
+        _automaticOverlayWindow = null;
+        _isAutomaticMonitoring = false;
+        _hadCompleteRecognitionOnPreviousCycle = false;
+        _lastAutomaticTagSignature = "";
+        _automaticModeMenuItem.Text = "自動監視を開始";
+        ApplyInitialWindowPosition();
+        BringMainWindowToFront();
     }
 
     private async void AnalyzeButton_Click(object sender, RoutedEventArgs e)
@@ -407,6 +664,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void ExitApplication()
     {
+        _automaticMonitoringCancellation?.Cancel();
+        SaveOverlayPlacement();
         _allowApplicationExit = true;
         Application.Current.Shutdown();
     }

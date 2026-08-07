@@ -6,12 +6,21 @@ namespace RecruitmentAssistant.App;
 public sealed record AppSettings
 {
     public double FontSizePixels { get; init; } = 13;
+    public string ThemeMode { get; init; } = AppThemeManager.SystemMode;
     public bool HotkeyEnabled { get; init; } = true;
     public string HotkeyModifiers { get; init; } = "ControlShift";
     public string HotkeyKey { get; init; } = "R";
     public string TargetDisplayName { get; init; } = "";
     public string TargetProcessName { get; init; } = "";
     public string TargetWindowTitle { get; init; } = "";
+    public string IgnoredUpdateVersion { get; init; } = "";
+    public string LastShownReleaseNotesVersion { get; init; } = "";
+    public int AutomaticReturnSeconds { get; init; } = 300;
+    public int OverlayDisplaySeconds { get; init; } = 3;
+    public double? OverlayLeft { get; init; }
+    public double? OverlayTop { get; init; }
+    public double OverlayWidth { get; init; } = 420;
+    public double OverlayHeight { get; init; } = 420;
     public double? LastLeft { get; init; }
     public double? LastTop { get; init; }
     public double LastWidth { get; init; } = 520;

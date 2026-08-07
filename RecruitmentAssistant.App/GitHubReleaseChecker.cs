@@ -14,7 +14,10 @@ internal static class GitHubReleaseChecker
         "https://api.github.com/repos/Dusk586/arknights-recruitment-assistant/releases/latest";
     private static readonly HttpClient HttpClient = CreateHttpClient();
 
-    public static async Task<AvailableRelease?> CheckAsync()
+    public static string CurrentVersionText =>
+        GetCurrentVersion()?.ToString(3) ?? "不明";
+
+    public static async Task<ReleaseCheckResult> CheckAsync()
     {
         try
         {
@@ -25,7 +28,7 @@ internal static class GitHubReleaseChecker
                 cancellationSource.Token);
             if (!response.IsSuccessStatusCode)
             {
-                return null;
+                return ReleaseCheckResult.Failed();
             }
 
             await using var responseStream = await response.Content
@@ -41,27 +44,31 @@ internal static class GitHubReleaseChecker
                     out var releasePageUri) ||
                 releasePageUri.Scheme is not ("https" or "http"))
             {
-                return null;
+                return ReleaseCheckResult.Failed();
             }
 
-            var currentVersion = Assembly.GetEntryAssembly()?
-                .GetName()
-                .Version;
-            if (currentVersion is null || latestVersion <= currentVersion)
+            var currentVersion = GetCurrentVersion();
+            if (currentVersion is null)
             {
-                return null;
+                return ReleaseCheckResult.Failed();
             }
 
-            return new AvailableRelease(
+            var availableRelease = new AvailableRelease(
                 release.TagName,
                 releasePageUri.AbsoluteUri);
+            return latestVersion > currentVersion
+                ? ReleaseCheckResult.UpdateAvailable(availableRelease)
+                : ReleaseCheckResult.UpToDate(availableRelease);
         }
         catch
         {
             // 通信失敗やGitHub側の応答異常は通知せず、通常起動を続けます。
-            return null;
+            return ReleaseCheckResult.Failed();
         }
     }
+
+    private static Version? GetCurrentVersion() =>
+        Assembly.GetEntryAssembly()?.GetName().Version;
 
     private static bool TryParseVersion(
         string? versionText,
@@ -101,3 +108,24 @@ internal static class GitHubReleaseChecker
 internal sealed record AvailableRelease(
     string VersionText,
     string PageUrl);
+
+internal enum ReleaseCheckStatus
+{
+    Failed,
+    UpToDate,
+    UpdateAvailable
+}
+
+internal sealed record ReleaseCheckResult(
+    ReleaseCheckStatus Status,
+    AvailableRelease? Release)
+{
+    public static ReleaseCheckResult Failed() =>
+        new(ReleaseCheckStatus.Failed, null);
+
+    public static ReleaseCheckResult UpToDate(AvailableRelease release) =>
+        new(ReleaseCheckStatus.UpToDate, release);
+
+    public static ReleaseCheckResult UpdateAvailable(AvailableRelease release) =>
+        new(ReleaseCheckStatus.UpdateAvailable, release);
+}
