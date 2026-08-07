@@ -73,6 +73,15 @@ public sealed class RecruitmentEngineTests
     }
 
     [Fact]
+    public void NormalizeRecognizedText_DoesNotExtractEliteFromTopOperator()
+    {
+        var tags = RecruitmentTags.NormalizeRecognizedText(
+            ["上級エリート", "前衛タイプ 医療タイプ"]);
+
+        Assert.Equal(["上級エリート", "前衛", "医療"], tags);
+    }
+
+    [Fact]
     public void FindMatches_DoesNotIncludeSixStarWithoutTopOperator()
     {
         var operators = new[]
