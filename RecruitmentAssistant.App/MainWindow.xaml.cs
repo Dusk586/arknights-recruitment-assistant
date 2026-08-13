@@ -415,7 +415,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                     return;
                 }
 
-                await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+                await Task.Delay(
+                    TimeSpan.FromSeconds(
+                        _settings.AutomaticMonitoringIntervalSeconds),
+                    cancellationToken);
             }
         }
         catch (OperationCanceledException)

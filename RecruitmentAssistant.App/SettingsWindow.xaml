@@ -96,6 +96,27 @@
                        FontSize="{DynamicResource LabelFontSize}"
                        FontWeight="SemiBold" />
             <TextBlock Margin="0,9,0,0"
+                       Text="監視間隔"
+                       Foreground="{DynamicResource SecondaryTextBrush}"
+                       FontSize="{DynamicResource BodyFontSize}" />
+            <DockPanel Margin="0,7,0,0">
+                <TextBlock DockPanel.Dock="Right"
+                           Margin="10,0,0,0"
+                           Text="秒"
+                           Foreground="{DynamicResource SecondaryTextBrush}"
+                           VerticalAlignment="Center"
+                           FontSize="{DynamicResource LabelFontSize}" />
+                <TextBox x:Name="AutomaticMonitoringIntervalSecondsTextBox"
+                         MinHeight="34"
+                         Padding="9,5"
+                         PreviewTextInput="SecondsTextBox_PreviewTextInput" />
+            </DockPanel>
+            <TextBlock Margin="0,6,0,0"
+                       Text="画面を解析する間隔です。1～30秒で指定します。"
+                       Foreground="{DynamicResource NoteTextBrush}"
+                       FontSize="{DynamicResource NoteFontSize}"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,9,0,0"
                        Text="結果を前面に表示する時間"
                        Foreground="{DynamicResource SecondaryTextBrush}"
                        FontSize="{DynamicResource BodyFontSize}" />

@@ -28,6 +28,8 @@ public partial class SettingsWindow : Window
         _hotkeyKey = settings.HotkeyKey;
         ApplyFontSize(settings.FontSizePixels);
         FontSizeTextBox.Text = settings.FontSizePixels.ToString("0.#");
+        AutomaticMonitoringIntervalSecondsTextBox.Text =
+            settings.AutomaticMonitoringIntervalSeconds.ToString();
         AutomaticReturnSecondsTextBox.Text =
             settings.AutomaticReturnSeconds.ToString();
         OverlayDisplaySecondsTextBox.Text =
@@ -116,6 +118,20 @@ public partial class SettingsWindow : Window
         }
 
         if (!int.TryParse(
+                AutomaticMonitoringIntervalSecondsTextBox.Text,
+                out var automaticMonitoringIntervalSeconds) ||
+            automaticMonitoringIntervalSeconds is < 1 or > 30)
+        {
+            System.Windows.MessageBox.Show(
+                this,
+                "監視間隔は1～30秒の整数で入力してください。",
+                "設定を確認してください",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+            return false;
+        }
+
+        if (!int.TryParse(
                 AutomaticReturnSecondsTextBox.Text,
                 out var automaticReturnSeconds) ||
             automaticReturnSeconds < 1)
@@ -160,6 +176,8 @@ public partial class SettingsWindow : Window
             FontSizePixels = fontSize,
             ThemeMode = ThemeModeComboBox.SelectedValue as string
                 ?? AppThemeManager.SystemMode,
+            AutomaticMonitoringIntervalSeconds =
+                automaticMonitoringIntervalSeconds,
             AutomaticReturnSeconds = automaticReturnSeconds,
             OverlayDisplaySeconds = overlayDisplaySeconds,
             HotkeyEnabled = HotkeyEnabledCheckBox.IsChecked == true,
@@ -204,6 +222,8 @@ public partial class SettingsWindow : Window
         var selectedTarget = TargetApplicationComboBox.SelectedItem as
             TargetApplicationChoice;
         return FontSizeTextBox.Text != _settings.FontSizePixels.ToString("0.#") ||
+               AutomaticMonitoringIntervalSecondsTextBox.Text !=
+               _settings.AutomaticMonitoringIntervalSeconds.ToString() ||
                AutomaticReturnSecondsTextBox.Text !=
                _settings.AutomaticReturnSeconds.ToString() ||
                OverlayDisplaySecondsTextBox.Text !=

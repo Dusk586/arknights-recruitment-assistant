@@ -11,9 +11,8 @@ internal static class ReleaseNotes
 
     internal static IReadOnlyList<string> Items { get; } =
     [
-        "自動監視オーバーレイを追加しました。",
-        "ライト／ダークモードを追加しました。",
-        "公開求人タグの認識精度と結果表示を改善しました。",
-        "更新通知から、あとで確認するか対象バージョンを無視できるようになりました。"
+        "Windows Graphics Captureに対応し、DirectX描画の画面取得を改善しました。",
+        "Windows Graphics Captureを利用できない環境では、従来の画面取得方式へ自動的に切り替わります。",
+        "自動監視の間隔を1～30秒の範囲で設定できるようになりました。"
     ];
 }

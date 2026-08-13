@@ -62,7 +62,7 @@
 
 ### 設定を変更する
 
-歯車ボタンから表示テーマ、文字サイズ、自動監視の表示時間、ホットキー、対象アプリを変更できます。
+歯車ボタンから表示テーマ、文字サイズ、自動監視の間隔・表示時間、ホットキー、対象アプリを変更できます。
 更新情報の確認、スタートアップへの登録・解除、配置先を開く操作も設定画面から行えます。
 
 変更後に設定画面を閉じると、保存するか確認します。
@@ -124,9 +124,9 @@ Windows x64向けのZIP版、インストーラー版、SHA-256一覧は、
 生成先：
 
 ```text
-artifacts\release\RecruitmentAssistant-0.9.2-win-x64.zip
-artifacts\release\RecruitmentAssistant-Setup-0.9.2-win-x64.exe
-artifacts\release\SHA256SUMS-0.9.2.txt
+artifacts\release\RecruitmentAssistant-1.0.0-win-x64.zip
+artifacts\release\RecruitmentAssistant-Setup-1.0.0-win-x64.exe
+artifacts\release\SHA256SUMS-1.0.0.txt
 ```
 
 インストール後は、スタートメニューまたは次のPowerShellコマンドから起動できます。

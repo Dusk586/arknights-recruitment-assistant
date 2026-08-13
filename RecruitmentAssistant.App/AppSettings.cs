@@ -15,6 +15,7 @@ public sealed record AppSettings
     public string TargetWindowTitle { get; init; } = "";
     public string IgnoredUpdateVersion { get; init; } = "";
     public string LastShownReleaseNotesVersion { get; init; } = "";
+    public int AutomaticMonitoringIntervalSeconds { get; init; } = 2;
     public int AutomaticReturnSeconds { get; init; } = 300;
     public int OverlayDisplaySeconds { get; init; } = 3;
     public double? OverlayLeft { get; init; }
