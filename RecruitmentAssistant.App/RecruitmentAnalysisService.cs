@@ -28,7 +28,7 @@ public sealed class RecruitmentAnalysisService
         RecruitmentMatchPresentation Presentation);
 
     private readonly WindowsGameWindowLocator _windowLocator = new();
-    private readonly GdiWindowCaptureService _captureService = new();
+    private readonly WindowCaptureService _captureService = new();
     private readonly WindowsOcrService _ocrService = new();
     private readonly RecruitmentEngine _engine = new();
     private readonly OperatorCatalog _catalog = OperatorCatalogLoader.LoadEmbedded();

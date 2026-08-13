@@ -16,6 +16,15 @@
 .NET RuntimeおよびWPFのバイナリが含まれます。これらにはMicrosoftが定める
 ライセンスおよび第三者通知が適用されます。
 
+### Vortice.Windows
+
+- 提供者：Amer Koleciおよびコントリビューター
+- ライセンス：MIT License
+- ソースコード：https://github.com/amerkoleci/Vortice.Windows
+
+Windows Graphics Captureで取得したDirect3D画像を処理するため、Vortice.Direct3D11と
+Vortice.DXGIを利用しています。
+
 ## 開発・テスト時に利用するもの
 
 以下は自動テストなどで利用しており、通常の利用者向け配布物には含まれません。

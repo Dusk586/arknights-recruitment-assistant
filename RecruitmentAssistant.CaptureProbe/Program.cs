@@ -5,28 +5,42 @@ using RecruitmentAssistant.Capture;
 using RecruitmentAssistant.Core;
 using RecruitmentAssistant.Vision;
 
-var profile = new GameTargetProfile(
-    "ldplayer",
-    "LDPlayer",
-    ["dnplayer"],
-    ["^LDPlayer(?:-\\d+)?$", "アークナイツ", "Arknights"],
-    "^LDPlayer-1$");
+var targetName = args.FirstOrDefault() ?? "ldplayer";
+var profile = targetName.Equals("arknights", StringComparison.OrdinalIgnoreCase)
+    ? new GameTargetProfile(
+        "arknights",
+        "アークナイツ",
+        ["Arknights"],
+        ["^アークナイツ$", "^Arknights$"])
+    : new GameTargetProfile(
+        "ldplayer",
+        "LDPlayer",
+        ["dnplayer"],
+        ["^LDPlayer(?:-\\d+)?$", "アークナイツ", "Arknights"],
+        "^LDPlayer-1$");
 
 var target = new WindowsGameWindowLocator().FindGameWindow(profile);
 if (target is null)
 {
-    Console.Error.WriteLine("LDPlayerのウィンドウを検出できませんでした。");
+    Console.Error.WriteLine($"{profile.DisplayName}のウィンドウを検出できませんでした。");
+    Console.Error.WriteLine("現在検出できるウィンドウ:");
+    foreach (var window in new WindowsGameWindowLocator().GetVisibleWindows())
+    {
+        Console.Error.WriteLine(
+            $"  {window.ProcessName} ({window.ProcessId}) / {window.WindowTitle}");
+    }
     return 1;
 }
 
 Console.WriteLine(
     $"検出: {target.ProcessName} ({target.ProcessId}) / {target.WindowTitle} / 0x{target.Handle:X}");
 
-var frame = await new GdiWindowCaptureService()
+var frame = await new WindowCaptureService()
     .CaptureAsync(target.Handle, CancellationToken.None);
 
 var outputPath = Path.GetFullPath(
-    args.FirstOrDefault() ?? Path.Combine("artifacts", "ldplayer-capture.png"));
+    args.Skip(1).FirstOrDefault() ??
+    Path.Combine("artifacts", $"{targetName}-capture.png"));
 Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
 
 var bitmap = BitmapSource.Create(
