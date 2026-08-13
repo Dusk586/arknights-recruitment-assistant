@@ -11,8 +11,6 @@ internal static class ReleaseNotes
 
     internal static IReadOnlyList<string> Items { get; } =
     [
-        "Windows Graphics Captureに対応し、DirectX描画の画面取得を改善しました。",
-        "Windows Graphics Captureを利用できない環境では、従来の画面取得方式へ自動的に切り替わります。",
-        "自動監視の間隔を1～30秒の範囲で設定できるようになりました。"
+        "新規利用時の解析対象として、PC版アークナイツをあらかじめ設定するようにしました。"
     ];
 }
