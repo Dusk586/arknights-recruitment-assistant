@@ -10,9 +10,9 @@ public sealed record AppSettings
     public bool HotkeyEnabled { get; init; } = true;
     public string HotkeyModifiers { get; init; } = "ControlShift";
     public string HotkeyKey { get; init; } = "R";
-    public string TargetDisplayName { get; init; } = "";
-    public string TargetProcessName { get; init; } = "";
-    public string TargetWindowTitle { get; init; } = "";
+    public string TargetDisplayName { get; init; } = "アークナイツ";
+    public string TargetProcessName { get; init; } = "Arknights";
+    public string TargetWindowTitle { get; init; } = "アークナイツ";
     public string IgnoredUpdateVersion { get; init; } = "";
     public string LastShownReleaseNotesVersion { get; init; } = "";
     public int AutomaticMonitoringIntervalSeconds { get; init; } = 2;
