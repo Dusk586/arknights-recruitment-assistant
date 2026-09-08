@@ -1,7 +1,6 @@
 <Solution>
   <Project Path="RecruitmentAssistant.App/RecruitmentAssistant.App.csproj" />
   <Project Path="RecruitmentAssistant.Capture/RecruitmentAssistant.Capture.csproj" />
-  <Project Path="RecruitmentAssistant.CaptureProbe/RecruitmentAssistant.CaptureProbe.csproj" />
   <Project Path="RecruitmentAssistant.Core/RecruitmentAssistant.Core.csproj" />
   <Project Path="RecruitmentAssistant.Tests/RecruitmentAssistant.Tests.csproj" />
   <Project Path="RecruitmentAssistant.Vision/RecruitmentAssistant.Vision.csproj" />

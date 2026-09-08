@@ -95,11 +95,6 @@
                        FontSize="{DynamicResource TitleFontSize}"
                        FontWeight="SemiBold"
                        TextWrapping="Wrap" />
-                <TextBlock Margin="0,6,0,0"
-                       Text="ゲーム画面には干渉せず、表示内容だけを解析します"
-                       Foreground="{DynamicResource MutedTextBrush}"
-                       FontSize="{DynamicResource BodyFontSize}"
-                       TextWrapping="Wrap" />
             </StackPanel>
             <Button Grid.Column="1"
                     Width="44"

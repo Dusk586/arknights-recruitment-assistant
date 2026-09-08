@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="設定"
         Icon="Assets/app-icon.ico"
-        Width="500"
+        Width="540"
         Height="680"
-        MinWidth="420"
-        MinHeight="385"
+        MinWidth="440"
+        MinHeight="420"
         ResizeMode="CanResize"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBackgroundBrush}"
@@ -16,282 +16,312 @@
         <sys:Double xmlns:sys="clr-namespace:System;assembly=System.Runtime" x:Key="LabelFontSize">14</sys:Double>
         <sys:Double xmlns:sys="clr-namespace:System;assembly=System.Runtime" x:Key="BodyFontSize">13</sys:Double>
         <sys:Double xmlns:sys="clr-namespace:System;assembly=System.Runtime" x:Key="NoteFontSize">12</sys:Double>
+        <Style TargetType="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
+            <Setter Property="Padding" Value="15,9" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="TabBorder"
+                                Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}"
+                                BorderThickness="0"
+                                CornerRadius="5">
+                            <ContentPresenter ContentSource="Header"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TabBorder" Property="Background"
+                                        Value="{DynamicResource SurfaceMutedBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource ActionTextBrush}" />
+                                <Setter TargetName="TabBorder" Property="Background"
+                                        Value="{DynamicResource ActionBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
-    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Margin="24">
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
         <TextBlock Text="設定"
                    Foreground="{DynamicResource PrimaryTextBrush}"
                    FontSize="{DynamicResource TitleFontSize}"
                    FontWeight="SemiBold" />
 
-        <StackPanel Margin="0,22,0,0">
-            <TextBlock Text="バージョンと更新"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       FontSize="{DynamicResource LabelFontSize}"
-                       FontWeight="SemiBold" />
-            <TextBlock x:Name="VersionSummaryTextBlock"
-                       Margin="0,7,0,0"
-                       Text="現在：確認中　最新：確認中…"
-                       Foreground="{DynamicResource MutedTextBrush}"
-                       FontSize="{DynamicResource BodyFontSize}"
-                       TextWrapping="Wrap" />
-            <StackPanel Margin="0,10,0,0"
-                        Orientation="Horizontal">
-                <Button Padding="14,7"
-                        Content="変更点を見る"
-                        Click="ShowReleaseNotesButton_Click" />
-                <Button Margin="10,0,0,0"
-                        Padding="14,7"
-                        Content="ダウンロードページを開く"
-                        Click="OpenDownloadPageButton_Click" />
+        <TabControl Grid.Row="1" Margin="0,18,0,0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Padding="0">
+            <TabItem Header="一般">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="4,15,10,8">
+                        <StackPanel>
+                            <TextBlock Text="表示テーマ" Foreground="{DynamicResource SecondaryTextBrush}"
+                                       FontSize="{DynamicResource LabelFontSize}" FontWeight="SemiBold" />
+                            <TextBlock Margin="0,7,0,0"
+                                       Text="Windowsの設定に合わせる場合は、Windowsのライト／ダークモード変更にも追従します。"
+                                       Foreground="{DynamicResource NoteTextBrush}"
+                                       FontSize="{DynamicResource NoteFontSize}" TextWrapping="Wrap" />
+                            <ComboBox x:Name="ThemeModeComboBox" Margin="0,10,0,0" MinHeight="38"
+                                      Padding="8,6" DisplayMemberPath="DisplayName" SelectedValuePath="Mode" />
+                        </StackPanel>
+                        <StackPanel Margin="0,22,0,0">
+                            <TextBlock Text="本文の文字サイズ" Foreground="{DynamicResource SecondaryTextBrush}"
+                                       FontSize="{DynamicResource LabelFontSize}" FontWeight="SemiBold" />
+                            <TextBlock Margin="0,6,0,0"
+                                       Text="8～32pxで指定します。見出しなども比率を保って変化します。"
+                                       Foreground="{DynamicResource NoteTextBrush}"
+                                       FontSize="{DynamicResource NoteFontSize}" TextWrapping="Wrap" />
+                            <DockPanel Margin="0,8,0,0">
+                                <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" Text="px"
+                                           Foreground="{DynamicResource SecondaryTextBrush}"
+                                           VerticalAlignment="Center" FontSize="{DynamicResource LabelFontSize}" />
+                                <TextBox x:Name="FontSizeTextBox" MinHeight="34" Padding="9,5"
+                                         PreviewTextInput="FontSizeTextBox_PreviewTextInput" />
+                            </DockPanel>
+                        </StackPanel>
+                        <StackPanel Margin="0,22,0,0">
+                            <CheckBox x:Name="HotkeyEnabledCheckBox"
+                                      Content="グローバルホットキーを使用する"
+                                      Foreground="{DynamicResource SecondaryTextBrush}"
+                                      FontSize="{DynamicResource LabelFontSize}" FontWeight="SemiBold" />
+                            <TextBlock x:Name="HotkeyInputStatusTextBlock" Margin="0,7,0,0"
+                                       Text="入力欄を選び、使用するキーの組み合わせを押してください。CtrlまたはAltが必要です。"
+                                       Foreground="{DynamicResource NoteTextBrush}"
+                                       FontSize="{DynamicResource NoteFontSize}" TextWrapping="Wrap" />
+                            <TextBox x:Name="HotkeyInputTextBox" Margin="0,10,0,0" MinHeight="36"
+                                     Padding="9,6" IsReadOnly="True" Cursor="Hand"
+                                     GotKeyboardFocus="HotkeyInputTextBox_GotKeyboardFocus"
+                                     LostKeyboardFocus="HotkeyInputTextBox_LostKeyboardFocus"
+                                     PreviewKeyDown="HotkeyInputTextBox_PreviewKeyDown" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="自動監視">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="4,15,10,8">
+                        <TextBlock Text="自動監視オーバーレイ" Foreground="{DynamicResource SecondaryTextBrush}"
+                                   FontSize="{DynamicResource LabelFontSize}" FontWeight="SemiBold" />
+                        <TextBlock Margin="0,14,0,0" Text="監視間隔"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource BodyFontSize}" />
+                        <TextBlock Margin="0,6,0,0" Text="画面を解析する間隔です。1～30秒で指定します。"
+                                   Foreground="{DynamicResource NoteTextBrush}"
+                                   FontSize="{DynamicResource NoteFontSize}" TextWrapping="Wrap" />
+                        <DockPanel Margin="0,7,0,0">
+                            <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" Text="秒"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       VerticalAlignment="Center" FontSize="{DynamicResource LabelFontSize}" />
+                            <TextBox x:Name="AutomaticMonitoringIntervalSecondsTextBox" MinHeight="34"
+                                     Padding="9,5" PreviewTextInput="SecondsTextBox_PreviewTextInput" />
+                        </DockPanel>
+                        <TextBlock Margin="0,22,0,0" Text="結果を前面に表示する時間"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource BodyFontSize}" />
+                        <TextBlock Margin="0,6,0,0" Text="マウスを重ねている間はカウントを停止します。"
+                                   Foreground="{DynamicResource NoteTextBrush}"
+                                   FontSize="{DynamicResource NoteFontSize}" TextWrapping="Wrap" />
+                        <DockPanel Margin="0,7,0,0">
+                            <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" Text="秒"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       VerticalAlignment="Center" FontSize="{DynamicResource LabelFontSize}" />
+                            <TextBox x:Name="OverlayDisplaySecondsTextBox" MinHeight="34" Padding="9,5"
+                                     PreviewTextInput="SecondsTextBox_PreviewTextInput" />
+                        </DockPanel>
+                        <TextBlock Margin="0,22,0,0" Text="通常モードへ戻るまでの時間"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" FontSize="{DynamicResource BodyFontSize}" />
+                        <TextBlock Margin="0,6,0,0"
+                                   Text="5個のタグを最後に認識してから、通常モードへ戻るまでの秒数です。1秒以上で指定します。"
+                                   Foreground="{DynamicResource NoteTextBrush}"
+                                   FontSize="{DynamicResource NoteFontSize}" TextWrapping="Wrap" />
+                        <DockPanel Margin="0,7,0,0">
+                            <TextBlock DockPanel.Dock="Right" Margin="10,0,0,0" Text="秒"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       VerticalAlignment="Center" FontSize="{DynamicResource LabelFontSize}" />
+                            <TextBox x:Name="AutomaticReturnSecondsTextBox" MinHeight="34" Padding="9,5"
+                                     PreviewTextInput="SecondsTextBox_PreviewTextInput" />
+                        </DockPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="アプリ・起動">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="4,15,10,8">
+                        <StackPanel>
+                            <TextBlock Text="解析する対象アプリ" Foreground="{DynamicResource SecondaryTextBrush}"
+                                       FontSize="{DynamicResource LabelFontSize}" FontWeight="SemiBold" />
+                            <TextBlock Margin="0,7,0,0"
+                                       Text="起動中のウィンドウから、公開求人画面を表示するアプリを選択します。選択したプロセス名とウィンドウ名を保存します。"
+                                       Foreground="{DynamicResource NoteTextBrush}"
+                                       FontSize="{DynamicResource NoteFontSize}" TextWrapping="Wrap" />
+                            <ComboBox x:Name="TargetApplicationComboBox" Margin="0,10,0,0" MinHeight="38"
+                                      Padding="8,6" DisplayMemberPath="DisplayText" />
+                            <Button Margin="0,9,0,0" Padding="14,7" HorizontalAlignment="Left"
+                                    Content="起動中のアプリを再取得" Click="RefreshApplicationsButton_Click" />
+                        </StackPanel>
+                        <StackPanel Margin="0,22,0,0">
+                            <TextBlock Text="Windows起動時の設定" Foreground="{DynamicResource SecondaryTextBrush}"
+                                       FontSize="{DynamicResource LabelFontSize}" FontWeight="SemiBold" />
+                            <TextBlock Margin="0,7,0,0"
+                                       Text="ZIP版をWindows起動時に自動で立ち上げるための登録・解除です。"
+                                       Foreground="{DynamicResource NoteTextBrush}"
+                                       FontSize="{DynamicResource NoteFontSize}" TextWrapping="Wrap" />
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button Padding="14,7" Content="スタートアップへ登録"
+                                        Click="RegisterStartupButton_Click" />
+                                <Button Margin="10,0,0,0" Padding="14,7" Content="登録を解除"
+                                        Click="UnregisterStartupButton_Click" />
+                            </WrapPanel>
+                            <TextBlock Margin="0,14,0,0"
+                                       Text="Windowsの設定画面では、スタートアップ登録済みのアプリをオン・オフできます。"
+                                       Foreground="{DynamicResource NoteTextBrush}"
+                                       FontSize="{DynamicResource NoteFontSize}" TextWrapping="Wrap" />
+                            <Button Margin="0,10,0,0" Padding="14,7" HorizontalAlignment="Left"
+                                    Content="スタートアップ アプリの設定を開く"
+                                    Click="OpenStartupSettingsButton_Click" />
+                        </StackPanel>
+                        <StackPanel Margin="0,22,0,0">
+                            <TextBlock Text="アプリの配置先" Foreground="{DynamicResource SecondaryTextBrush}"
+                                       FontSize="{DynamicResource LabelFontSize}" FontWeight="SemiBold" />
+                            <TextBlock Margin="0,7,0,0"
+                                       Text="現在起動している公開求人アシスタントの保存先を開きます。"
+                                       Foreground="{DynamicResource NoteTextBrush}"
+                                       FontSize="{DynamicResource NoteFontSize}" TextWrapping="Wrap" />
+                            <Button Margin="0,10,0,0" Padding="14,7" HorizontalAlignment="Left"
+                                    Content="配置先をエクスプローラーで開く"
+                                    Click="OpenApplicationFolderButton_Click" />
+                        </StackPanel>
+                        <StackPanel x:Name="UninstallSection" Margin="0,22,0,0">
+                            <TextBlock Text="アンインストール" Foreground="{DynamicResource SecondaryTextBrush}"
+                                       FontSize="{DynamicResource LabelFontSize}" FontWeight="SemiBold" />
+                            <TextBlock Margin="0,7,0,0"
+                                       Text="確認後にアプリを完全終了し、インストーラーの削除画面を開きます。"
+                                       Foreground="{DynamicResource NoteTextBrush}"
+                                       FontSize="{DynamicResource NoteFontSize}" TextWrapping="Wrap" />
+                            <Button Margin="0,10,0,0" Padding="14,7" HorizontalAlignment="Left"
+                                    Content="公開求人アシスタントをアンインストール"
+                                    Click="UninstallApplicationButton_Click" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="情報">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="4,15,10,8">
+                        <StackPanel>
+                            <TextBlock Text="バージョンと更新"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       FontSize="{DynamicResource LabelFontSize}"
+                                       FontWeight="SemiBold" />
+                            <TextBlock x:Name="VersionSummaryTextBlock" Margin="0,7,0,0"
+                                       Text="現在：確認中　最新：確認中…"
+                                       Foreground="{DynamicResource MutedTextBrush}"
+                                       FontSize="{DynamicResource BodyFontSize}"
+                                       TextWrapping="Wrap" />
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button Padding="14,7" Content="変更点を見る"
+                                        Click="ShowReleaseNotesButton_Click" />
+                                <Button Margin="10,0,0,0" Padding="14,7"
+                                        Content="ダウンロードページを開く"
+                                        Click="OpenDownloadPageButton_Click" />
+                            </WrapPanel>
+                        </StackPanel>
+
+                        <StackPanel Margin="0,22,0,0">
+                            <TextBlock Text="このアプリについて"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       FontSize="{DynamicResource LabelFontSize}"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Margin="0,7,0,0"
+                                       Text="アークナイツの公開求人画面をWindows側から取得し、認識したタグと求人結果を表示する非公式のファンメイドツールです。"
+                                       Foreground="{DynamicResource NoteTextBrush}"
+                                       FontSize="{DynamicResource NoteFontSize}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Margin="0,7,0,0"
+                                       Text="本アプリはHypergryphおよびYostarとは関係ありません。"
+                                       Foreground="{DynamicResource NoteTextBrush}"
+                                       FontSize="{DynamicResource NoteFontSize}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <StackPanel Margin="0,22,0,0">
+                            <TextBlock Text="オペレーター情報の確認資料"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       FontSize="{DynamicResource LabelFontSize}"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Margin="0,7,0,0"
+                                       Text="オペレーター情報の登録・更新時に、公開情報の確認資料としてアークナイツ攻略 Wikiの実装履歴を参照しています。本アプリと参照先サイトとの間に提携・協力関係はありません。"
+                                       Foreground="{DynamicResource NoteTextBrush}"
+                                       FontSize="{DynamicResource NoteFontSize}"
+                                       TextWrapping="Wrap" />
+                            <Button Margin="0,10,0,0" Padding="14,7" HorizontalAlignment="Left"
+                                    Content="オペレーター実装履歴を開く"
+                                    Click="OpenOperatorHistorySourceButton_Click" />
+                        </StackPanel>
+
+                        <StackPanel Margin="0,22,0,0">
+                            <TextBlock Text="ソースコード"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       FontSize="{DynamicResource LabelFontSize}"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Margin="0,7,0,0"
+                                       Text="本アプリのプログラムコードはGitHubで公開しています。"
+                                       Foreground="{DynamicResource NoteTextBrush}"
+                                       FontSize="{DynamicResource NoteFontSize}"
+                                       TextWrapping="Wrap" />
+                            <Button Margin="0,10,0,0" Padding="14,7" HorizontalAlignment="Left"
+                                    Content="GitHubリポジトリを開く"
+                                    Click="OpenSourceRepositoryButton_Click" />
+                        </StackPanel>
+
+                        <StackPanel Margin="0,22,0,0">
+                            <TextBlock Text="ライセンス"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"
+                                       FontSize="{DynamicResource LabelFontSize}"
+                                       FontWeight="SemiBold" />
+                            <TextBlock Margin="0,7,0,0"
+                                       Text="独自に作成したプログラムコードにはMIT Licenseを適用しています。ゲーム由来の名称、データ、素材・意匠は対象外で、それぞれの権利者に帰属します。"
+                                       Foreground="{DynamicResource NoteTextBrush}"
+                                       FontSize="{DynamicResource NoteFontSize}"
+                                       TextWrapping="Wrap" />
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button Padding="14,7" Content="ライセンスを開く"
+                                        Click="OpenLicenseButton_Click" />
+                                <Button Margin="10,0,0,0" Padding="14,7"
+                                        Content="第三者ソフトウェア通知を開く"
+                                        Click="OpenThirdPartyNoticesButton_Click" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <Border Grid.Row="2" Margin="0,16,0,0" Padding="0,12,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button MinWidth="108" MinHeight="40" Padding="18,8" Margin="0,0,10,0"
+                        Content="保存" Foreground="{DynamicResource ActionTextBrush}"
+                        Background="{DynamicResource ActionBrush}" IsDefault="True"
+                        Click="SaveButton_Click" />
+                <Button MinWidth="108" MinHeight="40" Padding="18,8"
+                        Content="キャンセル" Foreground="{DynamicResource DangerTextBrush}"
+                        Background="{DynamicResource DangerBrush}" IsCancel="True" />
             </StackPanel>
-        </StackPanel>
-
-        <StackPanel Margin="0,22,0,0">
-            <TextBlock Text="表示テーマ"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       FontSize="{DynamicResource LabelFontSize}"
-                       FontWeight="SemiBold" />
-            <ComboBox x:Name="ThemeModeComboBox"
-                      Margin="0,10,0,0"
-                      MinHeight="38"
-                      Padding="8,6"
-                      DisplayMemberPath="DisplayName"
-                      SelectedValuePath="Mode" />
-            <TextBlock Margin="0,7,0,0"
-                       Text="Windowsの設定に合わせる場合は、Windowsのライト／ダークモード変更にも追従します。"
-                       Foreground="{DynamicResource NoteTextBrush}"
-                       FontSize="{DynamicResource NoteFontSize}"
-                       TextWrapping="Wrap" />
-        </StackPanel>
-
-        <StackPanel Margin="0,22,0,0">
-            <TextBlock Text="本文の文字サイズ"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       FontSize="{DynamicResource LabelFontSize}"
-                       FontWeight="SemiBold" />
-            <DockPanel Margin="0,8,0,0">
-                <TextBlock DockPanel.Dock="Right"
-                           Margin="10,0,0,0"
-                           Text="px"
-                           Foreground="{DynamicResource SecondaryTextBrush}"
-                           VerticalAlignment="Center"
-                           FontSize="{DynamicResource LabelFontSize}" />
-                <TextBox x:Name="FontSizeTextBox"
-                         MinHeight="34"
-                         Padding="9,5"
-                         PreviewTextInput="FontSizeTextBox_PreviewTextInput" />
-            </DockPanel>
-            <TextBlock Margin="0,6,0,0"
-                       Text="8～32pxで指定します。見出しなども比率を保って変化します。"
-                       Foreground="{DynamicResource NoteTextBrush}"
-                       FontSize="{DynamicResource NoteFontSize}"
-                       TextWrapping="Wrap" />
-        </StackPanel>
-
-        <StackPanel Margin="0,22,0,0">
-            <TextBlock Text="自動監視オーバーレイ"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       FontSize="{DynamicResource LabelFontSize}"
-                       FontWeight="SemiBold" />
-            <TextBlock Margin="0,9,0,0"
-                       Text="監視間隔"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       FontSize="{DynamicResource BodyFontSize}" />
-            <DockPanel Margin="0,7,0,0">
-                <TextBlock DockPanel.Dock="Right"
-                           Margin="10,0,0,0"
-                           Text="秒"
-                           Foreground="{DynamicResource SecondaryTextBrush}"
-                           VerticalAlignment="Center"
-                           FontSize="{DynamicResource LabelFontSize}" />
-                <TextBox x:Name="AutomaticMonitoringIntervalSecondsTextBox"
-                         MinHeight="34"
-                         Padding="9,5"
-                         PreviewTextInput="SecondsTextBox_PreviewTextInput" />
-            </DockPanel>
-            <TextBlock Margin="0,6,0,0"
-                       Text="画面を解析する間隔です。1～30秒で指定します。"
-                       Foreground="{DynamicResource NoteTextBrush}"
-                       FontSize="{DynamicResource NoteFontSize}"
-                       TextWrapping="Wrap" />
-            <TextBlock Margin="0,9,0,0"
-                       Text="結果を前面に表示する時間"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       FontSize="{DynamicResource BodyFontSize}" />
-            <DockPanel Margin="0,7,0,0">
-                <TextBlock DockPanel.Dock="Right"
-                           Margin="10,0,0,0"
-                           Text="秒"
-                           Foreground="{DynamicResource SecondaryTextBrush}"
-                           VerticalAlignment="Center"
-                           FontSize="{DynamicResource LabelFontSize}" />
-                <TextBox x:Name="OverlayDisplaySecondsTextBox"
-                         MinHeight="34"
-                         Padding="9,5"
-                         PreviewTextInput="SecondsTextBox_PreviewTextInput" />
-            </DockPanel>
-            <TextBlock Margin="0,6,0,0"
-                       Text="マウスを重ねている間はカウントを停止します。"
-                       Foreground="{DynamicResource NoteTextBrush}"
-                       FontSize="{DynamicResource NoteFontSize}"
-                       TextWrapping="Wrap" />
-            <TextBlock Margin="0,14,0,0"
-                       Text="通常モードへ戻るまでの時間"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       FontSize="{DynamicResource BodyFontSize}" />
-            <DockPanel Margin="0,7,0,0">
-                <TextBlock DockPanel.Dock="Right"
-                           Margin="10,0,0,0"
-                           Text="秒"
-                           Foreground="{DynamicResource SecondaryTextBrush}"
-                           VerticalAlignment="Center"
-                           FontSize="{DynamicResource LabelFontSize}" />
-                <TextBox x:Name="AutomaticReturnSecondsTextBox"
-                         MinHeight="34"
-                         Padding="9,5"
-                         PreviewTextInput="SecondsTextBox_PreviewTextInput" />
-            </DockPanel>
-            <TextBlock Margin="0,6,0,0"
-                       Text="5個のタグを最後に認識してから、通常モードへ戻るまでの秒数です。1秒以上で指定します。"
-                       Foreground="{DynamicResource NoteTextBrush}"
-                       FontSize="{DynamicResource NoteFontSize}"
-                       TextWrapping="Wrap" />
-        </StackPanel>
-
-        <StackPanel Margin="0,22,0,0">
-            <CheckBox x:Name="HotkeyEnabledCheckBox"
-                      Content="グローバルホットキーを使用する"
-                      Foreground="{DynamicResource SecondaryTextBrush}"
-                      FontSize="{DynamicResource LabelFontSize}"
-                      FontWeight="SemiBold" />
-            <TextBox x:Name="HotkeyInputTextBox"
-                     Margin="0,10,0,0"
-                     MinHeight="36"
-                     Padding="9,6"
-                     IsReadOnly="True"
-                     Cursor="Hand"
-                     GotKeyboardFocus="HotkeyInputTextBox_GotKeyboardFocus"
-                     LostKeyboardFocus="HotkeyInputTextBox_LostKeyboardFocus"
-                     PreviewKeyDown="HotkeyInputTextBox_PreviewKeyDown" />
-            <TextBlock x:Name="HotkeyInputStatusTextBlock"
-                       Margin="0,7,0,0"
-                       Text="入力欄を選び、使用するキーの組み合わせを押してください。CtrlまたはAltが必要です。"
-                       Foreground="{DynamicResource NoteTextBrush}"
-                       FontSize="{DynamicResource NoteFontSize}"
-                       TextWrapping="Wrap" />
-        </StackPanel>
-
-        <StackPanel Margin="0,22,0,0">
-            <TextBlock Text="解析する対象アプリ"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       FontSize="{DynamicResource LabelFontSize}"
-                       FontWeight="SemiBold" />
-            <ComboBox x:Name="TargetApplicationComboBox"
-                      Margin="0,10,0,0"
-                      MinHeight="38"
-                      Padding="8,6"
-                      DisplayMemberPath="DisplayText" />
-            <Button Margin="0,9,0,0"
-                    Padding="14,7"
-                    HorizontalAlignment="Left"
-                    Content="起動中のアプリを再取得"
-                    Click="RefreshApplicationsButton_Click" />
-            <TextBlock Margin="0,7,0,0"
-                       Text="起動中のウィンドウから、公開求人画面を表示するアプリを選択します。選択したプロセス名とウィンドウ名を保存します。"
-                       Foreground="{DynamicResource NoteTextBrush}"
-                       FontSize="{DynamicResource NoteFontSize}"
-                       TextWrapping="Wrap" />
-        </StackPanel>
-
-        <StackPanel Margin="0,22,0,0">
-            <TextBlock Text="Windows起動時の設定"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       FontSize="{DynamicResource LabelFontSize}"
-                       FontWeight="SemiBold" />
-            <StackPanel Margin="0,10,0,0"
-                        Orientation="Horizontal">
-                <Button Padding="14,7"
-                        Content="スタートアップへ登録"
-                        Click="RegisterStartupButton_Click" />
-                <Button Margin="10,0,0,0"
-                        Padding="14,7"
-                        Content="登録を解除"
-                        Click="UnregisterStartupButton_Click" />
-            </StackPanel>
-            <TextBlock Margin="0,7,0,0"
-                       Text="ZIP版をWindows起動時に自動で立ち上げるための登録・解除です。"
-                       Foreground="{DynamicResource NoteTextBrush}"
-                       FontSize="{DynamicResource NoteFontSize}"
-                       TextWrapping="Wrap" />
-            <Button Margin="0,10,0,0"
-                    Padding="14,7"
-                    HorizontalAlignment="Left"
-                    Content="スタートアップ アプリの設定を開く"
-                    Click="OpenStartupSettingsButton_Click" />
-            <TextBlock Margin="0,7,0,0"
-                       Text="Windowsの設定画面を開きます。スタートアップ登録済みのアプリをオン・オフできます。"
-                       Foreground="{DynamicResource NoteTextBrush}"
-                       FontSize="{DynamicResource NoteFontSize}"
-                       TextWrapping="Wrap" />
-        </StackPanel>
-
-        <StackPanel Margin="0,22,0,0">
-            <TextBlock Text="アプリの配置先"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       FontSize="{DynamicResource LabelFontSize}"
-                       FontWeight="SemiBold" />
-            <Button Margin="0,10,0,0"
-                    Padding="14,7"
-                    HorizontalAlignment="Left"
-                    Content="配置先をエクスプローラーで開く"
-                    Click="OpenApplicationFolderButton_Click" />
-            <TextBlock Margin="0,7,0,0"
-                       Text="現在起動している公開求人アシスタントの保存先を開きます。"
-                       Foreground="{DynamicResource NoteTextBrush}"
-                       FontSize="{DynamicResource NoteFontSize}"
-                       TextWrapping="Wrap" />
-        </StackPanel>
-
-        <StackPanel x:Name="UninstallSection"
-                    Margin="0,22,0,0">
-            <TextBlock Text="アンインストール"
-                       Foreground="{DynamicResource SecondaryTextBrush}"
-                       FontSize="{DynamicResource LabelFontSize}"
-                       FontWeight="SemiBold" />
-            <Button Margin="0,10,0,0"
-                    Padding="14,7"
-                    HorizontalAlignment="Left"
-                    Content="公開求人アシスタントをアンインストール"
-                    Click="UninstallApplicationButton_Click" />
-            <TextBlock Margin="0,7,0,0"
-                       Text="確認後にアプリを完全終了し、インストーラーの削除画面を開きます。"
-                       Foreground="{DynamicResource NoteTextBrush}"
-                       FontSize="{DynamicResource NoteFontSize}"
-                       TextWrapping="Wrap" />
-        </StackPanel>
-
-        <StackPanel Margin="0,28,0,0"
-                    Orientation="Horizontal"
-                    HorizontalAlignment="Right">
-            <Button MinWidth="108"
-                    MinHeight="40"
-                    Padding="18,8"
-                    Margin="0,0,10,0"
-                    Content="キャンセル"
-                    Foreground="{DynamicResource DangerTextBrush}"
-                    Background="{DynamicResource DangerBrush}"
-                    IsCancel="True" />
-            <Button MinWidth="108"
-                    MinHeight="40"
-                    Padding="18,8"
-                    Content="保存"
-                    Foreground="{DynamicResource ActionTextBrush}"
-                    Background="{DynamicResource ActionBrush}"
-                    IsDefault="True"
-                    Click="SaveButton_Click" />
-        </StackPanel>
-    </StackPanel>
-    </ScrollViewer>
+        </Border>
+    </Grid>
 </Window>

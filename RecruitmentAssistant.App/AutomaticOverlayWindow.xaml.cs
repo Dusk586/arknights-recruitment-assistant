@@ -17,7 +17,7 @@ public partial class AutomaticOverlayWindow : Window, INotifyPropertyChanged
     private const double CompactHeight = 120;
     private const double MinimumExpandedWidth = 320;
     private const double MinimumExpandedHeight = 180;
-    private string _recognitionText = "認識数 5/5";
+    private string _recognitionText = "監視中　認識 5/5";
     private Brush _recognitionBrush = new SolidColorBrush(
         Color.FromRgb(72, 190, 128));
     private readonly DispatcherTimer _displayTimer;
@@ -63,15 +63,21 @@ public partial class AutomaticOverlayWindow : Window, INotifyPropertyChanged
     public bool HasNoResults => !HasGuaranteedResults && !HasRobotResults;
     public double PersistentWidth => _expandedWidth;
     public double PersistentHeight => _expandedHeight;
-    public void UpdateRecognitionCount(int recognizedCount)
+    public void UpdateMonitoringStatus(int recognizedCount)
     {
         var isComplete = recognizedCount == 5;
         RecognitionText = isComplete
-            ? "認識数 5/5"
-            : $"認識数 {recognizedCount}/5　再認識中";
+            ? "監視中　認識 5/5"
+            : $"監視中　認識 {recognizedCount}/5";
         RecognitionBrush = new SolidColorBrush(isComplete
             ? Color.FromRgb(72, 190, 128)
             : Color.FromRgb(229, 169, 59));
+    }
+
+    public void UpdateMonitoringUnavailable()
+    {
+        RecognitionText = "監視中　画面取得待機";
+        RecognitionBrush = new SolidColorBrush(Color.FromRgb(229, 169, 59));
     }
 
     public void UpdateResults(

@@ -239,7 +239,10 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
-        ReleaseNotesWindow.ShowFor(this);
+        ReleaseNotesWindow.ShowForUpgrade(
+            this,
+            _settings.LastShownReleaseNotesVersion,
+            currentVersion);
         _settings = _settings with
         {
             LastShownReleaseNotesVersion = currentVersion
@@ -386,14 +389,16 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                                 _lastAutomaticTagSignature,
                                 tagSignature,
                                 StringComparison.Ordinal);
-                        ShowOrUpdateAutomaticOverlay(analysis, shouldPresent);
+                        ShowOrUpdateAutomaticOverlay(
+                            analysis,
+                            shouldPresent);
                         _lastAutomaticTagSignature = tagSignature;
                         _hadCompleteRecognitionOnPreviousCycle = true;
                     }
                     else
                     {
                         _hadCompleteRecognitionOnPreviousCycle = false;
-                        _automaticOverlayWindow?.UpdateRecognitionCount(
+                        _automaticOverlayWindow?.UpdateMonitoringStatus(
                             recognizedCount);
                     }
                 }
@@ -405,7 +410,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
                 catch
                 {
                     _hadCompleteRecognitionOnPreviousCycle = false;
-                    _automaticOverlayWindow?.UpdateRecognitionCount(0);
+                    _automaticOverlayWindow?.UpdateMonitoringUnavailable();
                 }
 
                 if (DateTimeOffset.Now - lastCompleteRecognition >=
@@ -452,7 +457,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             };
         }
 
-        _automaticOverlayWindow.UpdateRecognitionCount(5);
+        _automaticOverlayWindow.UpdateMonitoringStatus(5);
         _automaticOverlayWindow.UpdateResults(
             guaranteedResults,
             robotResults);

@@ -101,7 +101,6 @@
 - `RecruitmentAssistant.Capture`：画面取得、ウィンドウ検出、プロセス監視
 - `RecruitmentAssistant.Vision`：公開求人画面の判定、切り出し、文字認識
 - `RecruitmentAssistant.Tests`：自動テスト
-- `RecruitmentAssistant.CaptureProbe`：開発時の実画面取得確認
 
 ### ビルドと起動
 
@@ -124,9 +123,9 @@ Windows x64向けのZIP版、インストーラー版、SHA-256一覧は、
 生成先：
 
 ```text
-artifacts\release\RecruitmentAssistant-1.0.1-win-x64.zip
-artifacts\release\RecruitmentAssistant-Setup-1.0.1-win-x64.exe
-artifacts\release\SHA256SUMS-1.0.1.txt
+artifacts\release\RecruitmentAssistant-1.0.2-win-x64.zip
+artifacts\release\RecruitmentAssistant-Setup-1.0.2-win-x64.exe
+artifacts\release\SHA256SUMS-1.0.2.txt
 ```
 
 インストール後は、スタートメニューまたは次のPowerShellコマンドから起動できます。

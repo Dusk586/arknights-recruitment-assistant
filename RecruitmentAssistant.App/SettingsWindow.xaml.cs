@@ -14,6 +14,10 @@ public partial class SettingsWindow : Window
     private const string StartupShortcutName = "公開求人アシスタント.lnk";
     private const string LatestReleasePageUrl =
         "https://github.com/Dusk586/arknights-recruitment-assistant/releases/latest";
+    private const string SourceRepositoryUrl =
+        "https://github.com/Dusk586/arknights-recruitment-assistant";
+    private const string OperatorHistorySourceUrl =
+        "https://arknights.wikiru.jp/?%E3%82%AA%E3%83%9A%E3%83%AC%E3%83%BC%E3%82%BF%E3%83%BC%E5%AE%9F%E8%A3%85%E5%B1%A5%E6%AD%B4";
     private readonly AppSettings _settings;
     private string _hotkeyModifiers;
     private string _hotkeyKey;
@@ -81,6 +85,60 @@ public partial class SettingsWindow : Window
         RoutedEventArgs e)
     {
         App.OpenReleasePage(LatestReleasePageUrl);
+    }
+
+    private void OpenOperatorHistorySourceButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        App.OpenReleasePage(OperatorHistorySourceUrl);
+    }
+
+    private void OpenSourceRepositoryButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        App.OpenReleasePage(SourceRepositoryUrl);
+    }
+
+    private void OpenLicenseButton_Click(object sender, RoutedEventArgs e)
+    {
+        OpenBundledDocument("LICENSE", "ライセンス");
+    }
+
+    private void OpenThirdPartyNoticesButton_Click(
+        object sender,
+        RoutedEventArgs e)
+    {
+        OpenBundledDocument(
+            "THIRD_PARTY_NOTICES.md",
+            "第三者ソフトウェア通知");
+    }
+
+    private void OpenBundledDocument(string fileName, string displayName)
+    {
+        var filePath = Path.Combine(AppContext.BaseDirectory, fileName);
+        try
+        {
+            if (!File.Exists(filePath))
+            {
+                throw new FileNotFoundException(null, filePath);
+            }
+
+            Process.Start(new ProcessStartInfo(filePath)
+            {
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            System.Windows.MessageBox.Show(
+                this,
+                $"{displayName}を開けませんでした。",
+                "ファイルを開けません",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
 
     private void ApplyFontSize(double requestedSize)
