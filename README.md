@@ -6,13 +6,12 @@
 
 ## 最終更新
 
-公開求人データの最終更新日：2026年7月16日
+公開求人データの最終更新日：2026年10月14日
 
 追加オペレーター：
 
-- ★6 カーネリアン
-- ★5 キララ
-- ★4 インディゴ
+- ★6 パラス
+- ★1 GALLUS²
 
 [これまでのオペレーター更新履歴を見る](OPERATOR_UPDATE_HISTORY.md)
 
@@ -123,9 +122,9 @@ Windows x64向けのZIP版、インストーラー版、SHA-256一覧は、
 生成先：
 
 ```text
-artifacts\release\RecruitmentAssistant-1.0.2-win-x64.zip
-artifacts\release\RecruitmentAssistant-Setup-1.0.2-win-x64.exe
-artifacts\release\SHA256SUMS-1.0.2.txt
+artifacts\release\RecruitmentAssistant-1.0.3-win-x64.zip
+artifacts\release\RecruitmentAssistant-Setup-1.0.3-win-x64.exe
+artifacts\release\SHA256SUMS-1.0.3.txt
 ```
 
 インストール後は、スタートメニューまたは次のPowerShellコマンドから起動できます。
