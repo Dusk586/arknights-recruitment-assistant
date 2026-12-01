@@ -31,4 +31,16 @@ public sealed class ReleaseNotesTests
         var current = Assert.Single(notes);
         Assert.Equal("v1.0.2", current.VersionText);
     }
+
+    [Fact]
+    public void GetForUpgrade_1_0_3から1_0_4の変更点を返す()
+    {
+        var notes = ReleaseNotes.GetForUpgrade("1.0.3", "1.0.4");
+
+        var current = Assert.Single(notes);
+        Assert.Equal("v1.0.4", current.VersionText);
+        Assert.Contains(
+            current.Items,
+            item => item.Contains("認識精度", StringComparison.Ordinal));
+    }
 }

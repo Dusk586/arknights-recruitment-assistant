@@ -6,6 +6,27 @@ namespace RecruitmentAssistant.Tests;
 public sealed class RecruitmentAnalysisServiceTests
 {
     [Fact]
+    public void StabilityTracker_ConfirmsOnlyTwoConsecutiveEqualLayouts()
+    {
+        var tracker = new TagRecognitionStabilityTracker();
+        string[] first = ["前衛", "狙撃", "医療", "遠距離", "治療"];
+        string[] changed = ["前衛", "狙撃", "医療", "遠距離", "支援"];
+
+        Assert.False(tracker.Observe(first));
+        Assert.False(tracker.Observe(changed));
+        Assert.True(tracker.Observe(changed));
+    }
+
+    [Fact]
+    public void StabilityTracker_RejectsIncompleteOrDuplicateLayouts()
+    {
+        var tracker = new TagRecognitionStabilityTracker();
+
+        Assert.False(tracker.Observe(["前衛", "狙撃", "医療", "遠距離"]));
+        Assert.False(tracker.Observe(["前衛", "前衛", "医療", "遠距離", "治療"]));
+    }
+
+    [Fact]
     public void BuildResults_CombinesEquivalentGuaranteedOperatorRecipes()
     {
         var results = new RecruitmentAnalysisService().BuildResults(

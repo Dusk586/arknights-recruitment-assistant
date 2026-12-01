@@ -23,6 +23,10 @@ public sealed record RecruitmentResultItem(
 
 public sealed class RecruitmentAnalysisService
 {
+    private const int StableRecognitionAttemptCount = 5;
+    private static readonly TimeSpan StableRecognitionInterval =
+        TimeSpan.FromMilliseconds(150);
+
     private sealed record PresentedMatch(
         RecruitmentMatch Match,
         RecruitmentMatchPresentation Presentation);
@@ -75,14 +79,9 @@ public sealed class RecruitmentAnalysisService
                      ?? throw new InvalidOperationException(
                          $"{GetTargetName(settings)}を検出できませんでした。設定から対象アプリを確認してください。");
 
-        var frame = await _captureService.CaptureAsync(
-            target.Handle,
+        var recognizedTags = await RecognizeStableTagsAsync(
+            target,
             cancellationToken);
-        var recognizedLines = await _ocrService.ReadAsync(
-            frame,
-            cancellationToken);
-        var recognizedTags = RecruitmentTags.NormalizeRecognizedText(
-            recognizedLines.Select(line => line.Text));
 
         var results = BuildResults(recognizedTags);
 
@@ -91,6 +90,54 @@ public sealed class RecruitmentAnalysisService
             recognizedTags,
             results,
             recognizedTags.Count == 5);
+    }
+
+    private async Task<IReadOnlyList<string>> RecognizeStableTagsAsync(
+        GameWindowInfo target,
+        CancellationToken cancellationToken)
+    {
+        var stabilityTracker = new TagRecognitionStabilityTracker();
+        Exception? lastRecognitionError = null;
+
+        for (var attempt = 0;
+             attempt < StableRecognitionAttemptCount;
+             attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            try
+            {
+                var frame = await _captureService.CaptureAsync(
+                    target.Handle,
+                    cancellationToken);
+                var recognizedLines = await _ocrService.ReadAsync(
+                    frame,
+                    cancellationToken);
+                var recognizedTags = recognizedLines
+                    .Select(line => line.Text)
+                    .ToArray();
+                if (stabilityTracker.Observe(recognizedTags))
+                {
+                    return recognizedTags;
+                }
+            }
+            catch (InvalidOperationException exception)
+            {
+                lastRecognitionError = exception;
+                stabilityTracker.Reset();
+            }
+
+            if (attempt + 1 < StableRecognitionAttemptCount)
+            {
+                await Task.Delay(
+                    StableRecognitionInterval,
+                    cancellationToken);
+            }
+        }
+
+        throw new InvalidOperationException(
+            "公開求人タグが安定しませんでした。同じ5タグを2回連続で認識できませんでした。",
+            lastRecognitionError);
     }
 
     private static string GetTargetName(AppSettings settings)
@@ -235,5 +282,30 @@ public sealed class RecruitmentAnalysisService
         return selectedTags.Contains("初期", StringComparer.Ordinal)
             ? 2
             : 1;
+    }
+}
+
+public sealed class TagRecognitionStabilityTracker
+{
+    private IReadOnlyList<string>? _previousTags;
+
+    public bool Observe(IReadOnlyList<string> tags)
+    {
+        if (tags.Count != 5 ||
+            tags.Distinct(StringComparer.Ordinal).Count() != 5)
+        {
+            Reset();
+            return false;
+        }
+
+        var isStable = _previousTags is not null &&
+                       _previousTags.SequenceEqual(tags, StringComparer.Ordinal);
+        _previousTags = tags.ToArray();
+        return isStable;
+    }
+
+    public void Reset()
+    {
+        _previousTags = null;
     }
 }

@@ -46,9 +46,22 @@ public static class RecruitmentTags
             ["医療タイプ"] = "医療",
             ["補助タイプ"] = "補助",
             ["特殊タイプ"] = "特殊",
+            // 黄色い文字と格子背景の影響で「エ」が「工」になることがあります。
+            ["上級工リート"] = "上級エリート",
+            ["工リート"] = "エリート",
+            ["ェリート"] = "エリート",
+            // 濁点が欠け、「ボ」が「ポ」になることがあります。
+            ["ロポット"] = "ロボット",
             // Windows OCRがゲーム内フォントの「治療」をこの形で誤認識することがあります。
             ["ムロ"] = "治療",
             ["COST回復"] = "COST回復"
+        };
+
+    private static readonly IReadOnlyDictionary<string, string> ExactAliases =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            // 短い別の文字列に含まれやすいため、行全体が「治」の場合だけ補正します。
+            ["治"] = "治療"
         };
 
     public static IReadOnlyList<string> NormalizeRecognizedText(
@@ -66,6 +79,12 @@ public static class RecruitmentTags
 
         foreach (var line in normalizedLines)
         {
+            if (ExactAliases.TryGetValue(line, out var exactCanonical) &&
+                !results.Contains(exactCanonical, StringComparer.Ordinal))
+            {
+                results.Add(exactCanonical);
+            }
+
             var matchedAliases = new List<string>();
 
             foreach (var (alias, canonical) in candidates)
@@ -93,6 +112,79 @@ public static class RecruitmentTags
         }
 
         return results;
+    }
+
+    public static bool TryNormalizeSingleTag(
+        string recognizedText,
+        out string? canonicalTag)
+    {
+        canonicalTag = null;
+        var exactMatches = NormalizeRecognizedText([recognizedText]);
+        if (exactMatches.Count == 1)
+        {
+            canonicalTag = exactMatches[0];
+            return true;
+        }
+
+        if (exactMatches.Count > 1)
+        {
+            return false;
+        }
+
+        var comparisonText = NormalizeForComparison(recognizedText);
+        if (comparisonText.Length == 0)
+        {
+            return false;
+        }
+
+        var fuzzyMatches = All
+            .Where(tag =>
+                LevenshteinDistance(
+                    comparisonText,
+                    NormalizeForComparison(tag)) == 1)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (fuzzyMatches.Length != 1)
+        {
+            return false;
+        }
+
+        canonicalTag = fuzzyMatches[0];
+        return true;
+    }
+
+    private static string NormalizeForComparison(string value)
+    {
+        var compact = Compact(value)
+            .Replace("タイプ", string.Empty, StringComparison.OrdinalIgnoreCase);
+        return new string(compact
+            .Where(char.IsLetterOrDigit)
+            .ToArray());
+    }
+
+    private static int LevenshteinDistance(string left, string right)
+    {
+        var previous = Enumerable.Range(0, right.Length + 1).ToArray();
+        var current = new int[right.Length + 1];
+
+        for (var leftIndex = 1; leftIndex <= left.Length; leftIndex++)
+        {
+            current[0] = leftIndex;
+            for (var rightIndex = 1; rightIndex <= right.Length; rightIndex++)
+            {
+                var substitutionCost =
+                    left[leftIndex - 1] == right[rightIndex - 1] ? 0 : 1;
+                current[rightIndex] = Math.Min(
+                    Math.Min(
+                        current[rightIndex - 1] + 1,
+                        previous[rightIndex] + 1),
+                    previous[rightIndex - 1] + substitutionCost);
+            }
+
+            (previous, current) = (current, previous);
+        }
+
+        return previous[right.Length];
     }
 
     private static string Compact(string value)

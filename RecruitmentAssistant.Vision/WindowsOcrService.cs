@@ -3,11 +3,24 @@ using Windows.Globalization;
 using Windows.Graphics.Imaging;
 using Windows.Media.Ocr;
 using RecruitmentAssistant.Capture;
-using RecruitmentAssistant.Core;
 
 namespace RecruitmentAssistant.Vision;
 
-public sealed record RecognizedTextLine(string Text, double? Confidence);
+public sealed record RecognizedTextBounds(
+    double Left,
+    double Top,
+    double Width,
+    double Height)
+{
+    public double CenterX => Left + Width / 2;
+
+    public double CenterY => Top + Height / 2;
+}
+
+public sealed record RecognizedTextLine(
+    string Text,
+    double? Confidence,
+    RecognizedTextBounds? Bounds = null);
 
 public interface IOcrService
 {
@@ -18,6 +31,8 @@ public interface IOcrService
 
 public sealed class WindowsOcrService : IOcrService
 {
+    private const int IndividualCropScale = 2;
+
     public async Task<IReadOnlyList<RecognizedTextLine>> ReadAsync(
         CapturedFrame frame,
         CancellationToken cancellationToken)
@@ -29,37 +44,48 @@ public sealed class WindowsOcrService : IOcrService
                      ?? throw new InvalidOperationException(
                          "Windowsの日本語OCRを利用できません。日本語言語パックを確認してください。");
 
-        var recognizedLines = await RecognizeFrameAsync(
+        var fullFrameLines = await RecognizeFrameAsync(
             engine,
             frame,
+            0,
+            0,
+            1,
             cancellationToken);
-        var initiallyRecognizedTagCount = RecruitmentTags.NormalizeRecognizedText(
-            recognizedLines.Select(line => line.Text)).Count;
-        if (initiallyRecognizedTagCount is 0 or >= 5)
-        {
-            return recognizedLines;
-        }
 
-        // 全画面OCRが短いタグを行として拾わない場合があるため、
-        // タグボタンの上段と下段を個別に拡大して再度OCRします。
-        var supplementalLines = new List<RecognizedTextLine>();
-        foreach (var tagRowFrame in CropTagRows(frame))
+        var individualLines = new List<IReadOnlyList<RecognizedTextLine>>();
+        foreach (var slot in RecruitmentTagLayoutResolver.Slots)
         {
-            supplementalLines.AddRange(await RecognizeFrameAsync(
+            var crop = CropFrame(frame, slot);
+            var scaled = ScaleFrame(crop.Frame, IndividualCropScale);
+            individualLines.Add(await RecognizeFrameAsync(
                 engine,
-                ScaleFrame(tagRowFrame, 2),
+                scaled,
+                crop.Left,
+                crop.Top,
+                IndividualCropScale,
                 cancellationToken));
         }
 
-        return recognizedLines
-            .Concat(supplementalLines)
-            .DistinctBy(line => line.Text, StringComparer.Ordinal)
+        var tags = RecruitmentTagLayoutResolver.Resolve(
+            frame.Width,
+            frame.Height,
+            individualLines,
+            fullFrameLines);
+
+        return tags
+            .Select(tag => new RecognizedTextLine(
+                tag.Text,
+                null,
+                tag.Bounds))
             .ToArray();
     }
 
     private static async Task<IReadOnlyList<RecognizedTextLine>> RecognizeFrameAsync(
         OcrEngine engine,
         CapturedFrame frame,
+        double sourceOffsetX,
+        double sourceOffsetY,
+        int scale,
         CancellationToken cancellationToken)
     {
         using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(
@@ -70,29 +96,41 @@ public sealed class WindowsOcrService : IOcrService
             BitmapAlphaMode.Ignore);
 
         var result = await engine.RecognizeAsync(bitmap).AsTask(cancellationToken);
-
         return result.Lines
-            .Select(line => new RecognizedTextLine(line.Text, null))
+            .Select(line =>
+            {
+                var words = line.Words.ToArray();
+                if (words.Length == 0)
+                {
+                    return new RecognizedTextLine(line.Text, null);
+                }
+
+                var left = words.Min(word => word.BoundingRect.X);
+                var top = words.Min(word => word.BoundingRect.Y);
+                var right = words.Max(word =>
+                    word.BoundingRect.X + word.BoundingRect.Width);
+                var bottom = words.Max(word =>
+                    word.BoundingRect.Y + word.BoundingRect.Height);
+                return new RecognizedTextLine(
+                    line.Text,
+                    null,
+                    new RecognizedTextBounds(
+                        sourceOffsetX + left / scale,
+                        sourceOffsetY + top / scale,
+                        (right - left) / scale,
+                        (bottom - top) / scale));
+            })
             .ToArray();
     }
 
-    private static IEnumerable<CapturedFrame> CropTagRows(CapturedFrame frame)
-    {
-        yield return CropFrame(frame, 0.27, 0.50, 0.40, 0.09);
-        yield return CropFrame(frame, 0.27, 0.60, 0.40, 0.09);
-    }
-
-    private static CapturedFrame CropFrame(
+    private static CroppedFrame CropFrame(
         CapturedFrame frame,
-        double leftRatio,
-        double topRatio,
-        double widthRatio,
-        double heightRatio)
+        RecruitmentTagSlotRegion slot)
     {
-        var left = (int)(frame.Width * leftRatio);
-        var top = (int)(frame.Height * topRatio);
-        var width = Math.Max(1, (int)(frame.Width * widthRatio));
-        var height = Math.Max(1, (int)(frame.Height * heightRatio));
+        var left = (int)(frame.Width * slot.LeftRatio);
+        var top = (int)(frame.Height * slot.TopRatio);
+        var width = Math.Max(1, (int)(frame.Width * slot.WidthRatio));
+        var height = Math.Max(1, (int)(frame.Height * slot.HeightRatio));
         width = Math.Min(width, frame.Width - left);
         height = Math.Min(height, frame.Height - top);
 
@@ -108,11 +146,14 @@ public sealed class WindowsOcrService : IOcrService
                 .CopyTo(croppedPixels.AsSpan(row * destinationStride));
         }
 
-        return new CapturedFrame(
-            width,
-            height,
-            croppedPixels,
-            frame.CapturedAt);
+        return new CroppedFrame(
+            new CapturedFrame(
+                width,
+                height,
+                croppedPixels,
+                frame.CapturedAt),
+            left,
+            top);
     }
 
     private static CapturedFrame ScaleFrame(CapturedFrame frame, int scale)
@@ -141,4 +182,6 @@ public sealed class WindowsOcrService : IOcrService
             scaledPixels,
             frame.CapturedAt);
     }
+
+    private sealed record CroppedFrame(CapturedFrame Frame, int Left, int Top);
 }

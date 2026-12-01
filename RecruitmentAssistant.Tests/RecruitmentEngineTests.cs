@@ -73,6 +73,62 @@ public sealed class RecruitmentEngineTests
     }
 
     [Fact]
+    public void NormalizeRecognizedText_CorrectsTruncatedHealingTag()
+    {
+        var tags = RecruitmentTags.NormalizeRecognizedText(["治"]);
+
+        Assert.Equal(["治療"], tags);
+    }
+
+    [Fact]
+    public void NormalizeRecognizedText_CorrectsTopOperatorOcrError()
+    {
+        var tags = RecruitmentTags.NormalizeRecognizedText(["上 級 工 リ ー ト"]);
+
+        Assert.Equal(["上級エリート"], tags);
+    }
+
+    [Theory]
+    [InlineData("工 リ ー ト")]
+    [InlineData("ェ リ ー ト")]
+    public void NormalizeRecognizedText_CorrectsEliteOcrError(string recognizedText)
+    {
+        var tags = RecruitmentTags.NormalizeRecognizedText([recognizedText]);
+
+        Assert.Equal(["エリート"], tags);
+    }
+
+    [Fact]
+    public void NormalizeRecognizedText_CorrectsRobotOcrError()
+    {
+        var tags = RecruitmentTags.NormalizeRecognizedText(["ロ ポ ッ ト"]);
+
+        Assert.Equal(["ロボット"], tags);
+    }
+
+    [Fact]
+    public void TryNormalizeSingleTag_CorrectsUniqueEditDistanceOneMatch()
+    {
+        var matched = RecruitmentTags.TryNormalizeSingleTag(
+            "範 囲 攻 聾",
+            out var tag);
+
+        Assert.True(matched);
+        Assert.Equal("範囲攻撃", tag);
+    }
+
+    [Fact]
+    public void TryNormalizeSingleTag_RejectsAmbiguousEditDistanceOneMatch()
+    {
+        var matched = RecruitmentTags.TryNormalizeSingleTag(
+            "火期",
+            out var tag);
+
+        Assert.False(matched);
+        Assert.Null(tag);
+    }
+
+    [Fact]
     public void NormalizeRecognizedText_DoesNotExtractEliteFromTopOperator()
     {
         var tags = RecruitmentTags.NormalizeRecognizedText(

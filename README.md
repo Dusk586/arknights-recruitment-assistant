@@ -17,7 +17,7 @@
 
 ## 主な機能
 
-- 背面にある対象アプリから公開求人画面を取得し、タグを自動認識
+- 背面にある対象アプリから公開求人画面を取得し、位置情報と複数回確認を使ってタグを自動認識
 - 星4以上の確定結果を優先して表示
 - 一定間隔で画面を確認する自動監視オーバーレイ
 - 認識タグの選択切り替えとグローバルホットキーによる解析
@@ -122,9 +122,9 @@ Windows x64向けのZIP版、インストーラー版、SHA-256一覧は、
 生成先：
 
 ```text
-artifacts\release\RecruitmentAssistant-1.0.3-win-x64.zip
-artifacts\release\RecruitmentAssistant-Setup-1.0.3-win-x64.exe
-artifacts\release\SHA256SUMS-1.0.3.txt
+artifacts\release\RecruitmentAssistant-1.0.4-win-x64.zip
+artifacts\release\RecruitmentAssistant-Setup-1.0.4-win-x64.exe
+artifacts\release\SHA256SUMS-1.0.4.txt
 ```
 
 インストール後は、スタートメニューまたは次のPowerShellコマンドから起動できます。
